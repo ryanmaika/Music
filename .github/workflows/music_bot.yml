@@ -64,7 +64,7 @@ jobs:
             MODE="new_release"
           fi
           echo "Running mode: $MODE"
-          python bot.py "$MODE"
+          python -u bot.py "$MODE"
 
       - name: Commit updated state.json
         run: |
