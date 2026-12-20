@@ -1,0 +1,74 @@
+name: Music Bluesky Bot
+
+on:
+  schedule:
+    # 1. Rilis lagu baru setiap 1 jam
+    - cron: '0 * * * *'
+    # 2. Bedah lagu setiap 12:00 WIB (05:00 UTC)
+    - cron: '0 5 * * *'
+    # 3. Bedah penyanyi setiap 17:00 WIB (10:00 UTC)
+    - cron: '0 10 * * *'
+    # 4. Top 10 Tangga Lagu setiap 20:00 WIB (13:00 UTC)
+    - cron: '0 13 * * *'
+  workflow_dispatch:
+    inputs:
+      mode:
+        description: 'Pilih mode untuk tes manual'
+        required: true
+        type: choice
+        options:
+          - new_release
+          - top_chart
+          - bedah_lagu
+          - bedah_artis
+
+permissions:
+  contents: write
+
+jobs:
+  run-bot:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+          cache: 'pip'
+
+      - name: Install dependencies
+        run: pip install -r requirements.txt
+
+      - name: Determine mode and run bot
+        env:
+          BSKY_HANDLE: ${{ secrets.BSKY_HANDLE }}
+          BSKY_PASSWORD: ${{ secrets.BSKY_PASSWORD }}
+          GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
+          SPOTIFY_CLIENT_ID: ${{ secrets.SPOTIFY_CLIENT_ID }}
+          SPOTIFY_CLIENT_SECRET: ${{ secrets.SPOTIFY_CLIENT_SECRET }}
+          EVENT_NAME: ${{ github.event_name }}
+          SCHEDULE: ${{ github.event.schedule }}
+          MANUAL_MODE: ${{ github.event.inputs.mode }}
+        run: |
+          if [ "$EVENT_NAME" = "workflow_dispatch" ]; then
+            MODE="$MANUAL_MODE"
+          elif [ "$SCHEDULE" = "0 5 * * *" ]; then
+            MODE="bedah_lagu"
+          elif [ "$SCHEDULE" = "0 10 * * *" ]; then
+            MODE="bedah_artis"
+          elif [ "$SCHEDULE" = "0 13 * * *" ]; then
+            MODE="top_chart"
+          else
+            MODE="new_release"
+          fi
+          echo "Running mode: $MODE"
+          python bot.py "$MODE"
+
+      - name: Commit updated state.json
+        run: |
+          git config --local user.email "github-actions[bot]@users.noreply.github.com"
+          git config --local user.name "github-actions[bot]"
+          git add data/state.json
+          git diff --staged --quiet || (git commit -m "chore: update bot state" && git push)
