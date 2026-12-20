@@ -42,7 +42,7 @@ WATCHLIST_ARTISTS = [
     "Benson Boone", "Teddy Swims", "Hozier", "Lana Del Rey", "Kanye West",
     "Eminem", "Playboi Carti", "21 Savage", "J. Cole", "Khalid",
     "Sia", "Adele", "Harry Styles", "Shakira", "Karol G",
-    "Jimin", "Jung Kook", "BLACKPINK", "ROSÉ", "NewJeans" "Ryan Maika",
+    "Jimin", "Jung Kook", "BLACKPINK", "ROSÉ", "NewJeans",
 ]
 
 # How many random artists to check per hourly run
@@ -84,6 +84,7 @@ def save_state(state: dict) -> None:
 # ==========================================
 def get_spotify_token() -> str | None:
     if not SPOTIFY_CLIENT_ID or not SPOTIFY_CLIENT_SECRET:
+        print("[INFO] Spotify credentials not set, skipping Spotify token.")
         return None
     auth_str = f"{SPOTIFY_CLIENT_ID}:{SPOTIFY_CLIENT_SECRET}"
     b64_auth = base64.b64encode(auth_str.encode()).decode()
@@ -95,6 +96,7 @@ def get_spotify_token() -> str | None:
             timeout=10,
         )
         r.raise_for_status()
+        print("[OK] Spotify token fetched.")
         return r.json().get("access_token")
     except Exception as e:
         print(f"[WARN] Failed to fetch Spotify token: {e}")
@@ -176,6 +178,7 @@ def fetch_itunes_top_songs(country: str = "us", limit: int = 10) -> list[dict]:
                 "cover_url": cover_url,
                 "apple_url": link,
             })
+        print(f"[OK] Fetched {len(results)} songs from iTunes Top Songs ({country}).")
         return results
     except Exception as e:
         print(f"[ERROR] Failed to fetch iTunes Top Songs ({country}): {e}")
@@ -241,6 +244,8 @@ def find_latest_release(state: dict, token: str | None) -> dict | None:
 # GOOGLE GEMINI API (WITH SEARCH GROUNDING)
 # ==========================================
 def generate_text(prompt: str, use_search: bool = False) -> str:
+    if not GEMINI_API_KEY:
+        raise ValueError("GEMINI_API_KEY is empty or missing.")
     client = genai.Client(api_key=GEMINI_API_KEY)
     config_kwargs = {"temperature": 0.7}
     if use_search:
@@ -250,15 +255,255 @@ def generate_text(prompt: str, use_search: bool = False) -> str:
     for model_name in GEMINI_MODELS:
         for attempt in range(2):
             try:
+                print(f"[INFO] Calling Gemini model: {model_name} (attempt {attempt+1})...")
                 resp = client.models.generate_content(
                     model=model_name,
                     contents=prompt,
                     config=types.GenerateContentConfig(**config_kwargs),
                 )
                 if resp and resp.text:
+                    print(f"[OK] Gemini responded ({len(resp.text)} chars).")
                     return resp.text.strip()
             except Exception as e:
                 last_err = e
                 print(f"[WARN] {model_name} (attempt {attempt+1}) failed: {e}")
                 time.sleep(1)
     raise RuntimeError(f"All Gemini models failed: {last_err}")
+
+
+# ==========================================
+# BLUESKY THREAD SPLITTER & PUBLISHER
+# ==========================================
+def split_into_chunks(text: str, max_len: int = 285) -> list[str]:
+    """Split long text into Bluesky-safe chunks without breaking words."""
+    text = re.sub(r"\*\*(.*?)\*\*", r"\1", text)
+    text = re.sub(r"^#{1,3}\s*", "", text, flags=re.MULTILINE)
+
+    paragraphs = [p.strip() for p in text.split("\n\n") if p.strip()]
+    chunks = []
+    current = ""
+
+    for p in paragraphs:
+        if len(current) + len(p) + 2 <= max_len:
+            current = f"{current}\n\n{p}".strip() if current else p
+        else:
+            if current:
+                chunks.append(current)
+                current = ""
+            words = p.split()
+            for w in words:
+                if len(current) + len(w) + 1 <= max_len:
+                    current = f"{current} {w}".strip() if current else w
+                else:
+                    if current:
+                        chunks.append(current)
+                    current = w
+    if current:
+        chunks.append(current)
+    return chunks
+
+
+def download_image_bytes(url: str | None) -> bytes | None:
+    if not url:
+        return None
+    try:
+        r = requests.get(url, timeout=10)
+        r.raise_for_status()
+        if len(r.content) > 950_000:
+            print("[WARN] Image size > 950KB, skipping image embed.")
+            return None
+        return r.content
+    except Exception as e:
+        print(f"[WARN] Failed to download image: {e}")
+        return None
+
+
+def post_thread_to_bluesky(text: str, image_url: str | None = None, image_alt: str = "Music artwork") -> None:
+    if not BSKY_HANDLE or not BSKY_PASSWORD:
+        raise ValueError("BSKY_HANDLE or BSKY_PASSWORD is empty or missing.")
+    print(f"[INFO] Logging into Bluesky as {BSKY_HANDLE}...")
+    client = Client()
+    client.login(BSKY_HANDLE, BSKY_PASSWORD)
+    print("[OK] Bluesky login successful.")
+
+    chunks = split_into_chunks(text, max_len=285)
+    if not chunks:
+        raise ValueError("Generated post text is empty.")
+
+    embed = None
+    img_bytes = download_image_bytes(image_url)
+    if img_bytes:
+        upload = client.upload_blob(img_bytes)
+        embed = models.AppBskyEmbedImages.Main(
+            images=[models.AppBskyEmbedImages.Image(alt=image_alt[:300], image=upload.blob)]
+        )
+
+    root_ref = None
+    parent_ref = None
+
+    for idx, chunk in enumerate(chunks):
+        post_kwargs = {"text": chunk}
+        if idx == 0 and embed:
+            post_kwargs["embed"] = embed
+        if root_ref and parent_ref:
+            post_kwargs["reply_to"] = models.AppBskyFeedPost.ReplyRef(
+                parent=parent_ref,
+                root=root_ref,
+            )
+
+        res = client.send_post(**post_kwargs)
+        ref = models.create_strong_ref(res)
+        if idx == 0:
+            root_ref = ref
+        parent_ref = ref
+        print(f"[OK] Posted chunk {idx+1}/{len(chunks)}")
+        time.sleep(0.5)
+
+
+# ==========================================
+# 4 CORE BOT MODES (FAST & CONCISE ENGLISH)
+# ==========================================
+def run_new_release(state: dict, token: str | None) -> None:
+    rel = find_latest_release(state, token)
+    if not rel:
+        print("[INFO] No unposted new releases found in this sample.")
+        return
+
+    link = rel["spotify_url"] or rel["apple_url"]
+    prompt = f"""
+You are a friendly, engaging music curator on social media.
+Write a short, easy-to-understand post in natural English about this new music release:
+- Title: {rel['title']}
+- Artist: {rel['artist']}
+- Album/Single: {rel['album']}
+- Genre: {rel['genre']}
+- Release date: {rel['release_date']}
+- Listen link: {link}
+
+REQUIRED rules:
+- Write entirely in simple, natural, easy-to-read English.
+- Maximum 250 words (concise and engaging for Bluesky).
+- Use a few fitting music emojis.
+- End with a short call-to-action to listen and include the exact link above.
+- Do NOT use markdown formatting (** or #).
+""".strip()
+
+    text = generate_text(prompt, use_search=False)
+    post_thread_to_bluesky(text, rel["cover_url"], f"Cover art for {rel['title']} by {rel['artist']}")
+    state["posted_releases"].append(rel["id"])
+    save_state(state)
+
+
+def run_top_chart(state: dict, token: str | None) -> None:
+    chart = fetch_itunes_top_songs(country="us", limit=10)
+    if not chart:
+        print("[ERROR] Failed to fetch today's top chart.")
+        return
+
+    today_str = datetime.now(WIB).strftime("%B %d, %Y")
+    chart_lines = "\n".join([f"{c['rank']}. {c['title']} - {c['artist']}" for c in chart])
+
+    prompt = f"""
+You are a friendly music curator on social media.
+Write a daily Top 10 Music Chart post for {today_str} based on this official chart data:
+{chart_lines}
+
+REQUIRED rules:
+- Write entirely in simple, natural, easy-to-read English.
+- Maximum 550 words (keep it crisp and scannable).
+- Clearly list all songs from #1 to #10 with brief, fun commentary on a few highlights.
+- End by asking readers which song they think will hold the #1 spot tomorrow.
+- Do NOT use markdown formatting (** or #).
+""".strip()
+
+    text = generate_text(prompt, use_search=False)
+    top_cover = chart[0].get("cover_url")
+    post_thread_to_bluesky(text, top_cover, f"Cover art for today's #1 song: {chart[0]['title']}")
+
+    state["last_chart_date"] = datetime.now(WIB).strftime("%Y-%m-%d")
+    state["daily_chart"] = chart
+    save_state(state)
+
+
+def run_bedah_lagu(state: dict, token: str | None) -> None:
+    chart = state.get("daily_chart", [])
+    if not chart:
+        print("[INFO] No Top 10 data in state.json yet, fetching fallback chart...")
+        chart = fetch_itunes_top_songs(country="us", limit=10)
+        state["daily_chart"] = chart
+
+    done = set(state.get("bedah_lagu_done", []))
+    target = next((c for c in chart if c["id"] not in done), None)
+    if not target:
+        print("[INFO] All Top 10 songs have been covered. Resetting history.")
+        state["bedah_lagu_done"] = []
+        target = chart[0]
+
+    sp_info = search_spotify_track(f"{target['title']} {target['artist']}", token)
+    cover_url = (sp_info["cover_url"] if sp_info and sp_info.get("cover_url") else target.get("cover_url"))
+    link = (sp_info["spotify_url"] if sp_info and sp_info.get("spotify_url") else target.get("apple_url", ""))
+
+    prompt = f"""
+You are a music journalist. Write an accurate, easy-to-read Song Breakdown based on verified facts from music sites/official credits for:
+- Title: {target['title']}
+- Artist: {target['artist']}
+
+Include facts verified via Google Search:
+1. Songwriter(s) & producer(s) (if publicly available)
+2. Genre and overall sound/vibe
+3. Release year / album & the story or meaning behind the song
+4. Listen link at the end: {link}
+
+REQUIRED rules:
+- Write entirely in simple, natural, easy-to-read English.
+- Maximum 550 words (keep it crisp and engaging for Bluesky).
+- Do not make up facts; if a specific credit (like producer) isn't found, just stick to verified details.
+- Do NOT use markdown formatting (** or #).
+""".strip()
+
+    text = generate_text(prompt, use_search=True)
+    post_thread_to_bluesky(text, cover_url, f"Cover art for {target['title']} by {target['artist']}")
+
+    state["bedah_lagu_done"].append(target["id"])
+    save_state(state)
+
+
+def run_bedah_artis(state: dict, token: str | None) -> None:
+    chart = state.get("daily_chart", [])
+    if not chart:
+        print("[INFO] No Top 10 data in state.json yet, fetching fallback chart...")
+        chart = fetch_itunes_top_songs(country="us", limit=10)
+        state["daily_chart"] = chart
+
+    done = set(state.get("bedah_artis_done", []))
+    target = next((c for c in chart if c["artist"].lower().strip() not in done), None)
+    if not target:
+        print("[INFO] All Top 10 artists have been covered. Resetting history.")
+        state["bedah_artis_done"] = []
+        target = chart[0]
+
+    artist_name = target["artist"]
+    photo_url, spotify_url = get_spotify_artist_image(artist_name, token)
+    if not photo_url:
+        photo_url = target.get("cover_url")
+
+    prompt = f"""
+You are a music journalist. Write an accurate, easy-to-read Artist Spotlight based on verified facts from online music articles for:
+- Stage name: {artist_name}
+
+Include facts verified via Google Search:
+1. Real name & hometown/country
+2. Background & how their career started
+3. Major achievements or signature musical style
+4. Their song currently on the chart: {target['title']}
+5. Spotify link (if available): {spotify_url}
+
+REQUIRED rules:
+- Write entirely in simple, natural, easy-to-read English.
+- Maximum 550 words (keep it crisp and engaging for Bluesky).
+- Do not invent biographical facts.
+- Do NOT use markdown formatting (** or #).
+""".strip()
+
+    text = generate_text(prompt, use_search=True)
+    post_thread_to_bluesky(text, photo_
