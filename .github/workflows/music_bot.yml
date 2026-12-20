@@ -64,6 +64,11 @@ jobs:
             MODE="new_release"
           fi
           echo "Running mode: $MODE"
+          echo "=== Cek isi folder & jumlah baris bot.py ==="
+          ls -la
+          wc -l bot.py
+          tail -n 10 bot.py
+          echo "=== Menjalankan bot.py ==="
           python -u bot.py "$MODE"
 
       - name: Commit updated state.json
