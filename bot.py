@@ -506,4 +506,35 @@ REQUIRED rules:
 """.strip()
 
     text = generate_text(prompt, use_search=True)
-    post_thread_to_bluesky(text, photo_
+    post_thread_to_bluesky(text, photo_url, f"Photo of {artist_name}")
+
+    state["bedah_artis_done"].append(artist_name.lower().strip())
+    save_state(state)
+
+
+def main():
+    parser = argparse.ArgumentParser(description="Music Bluesky Bot")
+    parser.add_argument(
+        "mode",
+        choices=["new_release", "top_chart", "bedah_lagu", "bedah_artis"],
+        help="Select which bot mode to run",
+    )
+    args = parser.parse_args()
+
+    print(f"[START] bot.py started in mode: {args.mode}")
+    state = load_state()
+    token = get_spotify_token()
+
+    if args.mode == "new_release":
+        run_new_release(state, token)
+    elif args.mode == "top_chart":
+        run_top_chart(state, token)
+    elif args.mode == "bedah_lagu":
+        run_bedah_lagu(state, token)
+    elif args.mode == "bedah_artis":
+        run_bedah_artis(state, token)
+    print(f"[DONE] bot.py finished mode: {args.mode}")
+
+
+if __name__ == "__main__":
+    main()
