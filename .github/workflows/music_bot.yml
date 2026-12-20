@@ -2,14 +2,14 @@ name: Music Bluesky Bot
 
 on:
   schedule:
-    # 1. Rilis lagu baru setiap 1 jam
-    - cron: '0 * * * *'
-    # 2. Bedah lagu setiap 12:00 WIB (05:00 UTC)
-    - cron: '0 5 * * *'
-    # 3. Bedah penyanyi setiap 17:00 WIB (10:00 UTC)
-    - cron: '0 10 * * *'
-    # 4. Top 10 Tangga Lagu setiap 20:00 WIB (13:00 UTC)
-    - cron: '0 13 * * *'
+    # 1. Rilis lagu baru tiap 1 jam (menit :17, di luar jam sibuk)
+    - cron: '17 * * * *'
+    # 2. Bedah lagu — target 12:00 WIB (set 11:53 WIB = 04:53 UTC)
+    - cron: '53 4 * * *'
+    # 3. Bedah penyanyi — target 17:00 WIB (set 16:53 WIB = 09:53 UTC)
+    - cron: '53 9 * * *'
+    # 4. Top 10 Tangga Lagu — target 20:00 WIB (set 19:53 WIB = 12:53 UTC)
+    - cron: '53 12 * * *'
   workflow_dispatch:
     inputs:
       mode:
@@ -54,11 +54,11 @@ jobs:
         run: |
           if [ "$EVENT_NAME" = "workflow_dispatch" ]; then
             MODE="$MANUAL_MODE"
-          elif [ "$SCHEDULE" = "0 5 * * *" ]; then
+          elif [ "$SCHEDULE" = "53 4 * * *" ]; then
             MODE="bedah_lagu"
-          elif [ "$SCHEDULE" = "0 10 * * *" ]; then
+          elif [ "$SCHEDULE" = "53 9 * * *" ]; then
             MODE="bedah_artis"
-          elif [ "$SCHEDULE" = "0 13 * * *" ]; then
+          elif [ "$SCHEDULE" = "53 12 * * *" ]; then
             MODE="top_chart"
           else
             MODE="new_release"
