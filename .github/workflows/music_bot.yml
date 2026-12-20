@@ -68,7 +68,11 @@ jobs:
 
       - name: Commit updated state.json
         run: |
-          git config --local user.email "github-actions[bot]@users.noreply.github.com"
-          git config --local user.name "github-actions[bot]"
-          git add data/state.json
-          git diff --staged --quiet || (git commit -m "chore: update bot state" && git push)
+          if [ -f data/state.json ]; then
+            git config --local user.email "github-actions[bot]@users.noreply.github.com"
+            git config --local user.name "github-actions[bot]"
+            git add data/state.json
+            git diff --staged --quiet || (git commit -m "chore: update bot state" && git push)
+          else
+            echo "data/state.json belum ada, skip commit."
+          fi
