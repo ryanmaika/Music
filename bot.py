@@ -2,6 +2,7 @@ import argparse
 import base64
 import json
 import os
+import random
 import re
 import time
 from datetime import datetime, timezone, timedelta
@@ -44,6 +45,9 @@ WATCHLIST_ARTISTS = [
     "Jimin", "Jung Kook", "BLACKPINK", "ROSÉ", "NewJeans",
 ]
 
+# How many random artists to check per hourly run
+ARTISTS_PER_RUN = 15
+
 
 # ==========================================
 # STATE MANAGEMENT (ANTI-DUPLICATE)
@@ -85,7 +89,7 @@ def get_spotify_token() -> str | None:
             "https://accounts.spotify.com/api/token",
             headers={"Authorization": f"Basic {b64_auth}"},
             data={"grant_type": "client_credentials"},
-            timeout=15,
+            timeout=10,
         )
         r.raise_for_status()
         return r.json().get("access_token")
@@ -102,7 +106,7 @@ def search_spotify_track(query: str, token: str | None) -> dict | None:
             "https://api.spotify.com/v1/search",
             headers={"Authorization": f"Bearer {token}"},
             params={"q": query, "type": "track", "limit": 1},
-            timeout=15,
+            timeout=10,
         )
         r.raise_for_status()
         items = r.json().get("tracks", {}).get("items", [])
@@ -133,7 +137,7 @@ def get_spotify_artist_image(artist_name: str, token: str | None) -> tuple[str |
             "https://api.spotify.com/v1/search",
             headers={"Authorization": f"Bearer {token}"},
             params={"q": artist_name, "type": "artist", "limit": 1},
-            timeout=15,
+            timeout=10,
         )
         r.raise_for_status()
         items = r.json().get("artists", {}).get("items", [])
@@ -151,7 +155,7 @@ def fetch_itunes_top_songs(country: str = "us", limit: int = 10) -> list[dict]:
     """Fetch daily Top 10 songs for free without an API key."""
     url = f"https://itunes.apple.com/{country}/rss/topsongs/limit={limit}/json"
     try:
-        r = requests.get(url, timeout=15)
+        r = requests.get(url, timeout=10)
         r.raise_for_status()
         entries = r.json().get("feed", {}).get("entry", [])
         results = []
@@ -176,23 +180,25 @@ def fetch_itunes_top_songs(country: str = "us", limit: int = 10) -> list[dict]:
 
 
 def find_latest_release(state: dict, token: str | None) -> dict | None:
-    """Find the latest unposted release from the Top 50 Global Artists list."""
+    """Check a random sample of artists each run for faster execution."""
     today = datetime.now(WIB).date()
     posted = set(state.get("posted_releases", []))
 
-    for artist in WATCHLIST_ARTISTS:
+    sample_artists = random.sample(WATCHLIST_ARTISTS, min(ARTISTS_PER_RUN, len(WATCHLIST_ARTISTS)))
+    print(f"[INFO] Checking {len(sample_artists)} random artists for new releases...")
+
+    for artist in sample_artists:
         try:
             r = requests.get(
                 "https://itunes.apple.com/search",
                 params={"term": artist, "entity": "song", "limit": 5, "country": "us"},
-                timeout=12,
+                timeout=6,
             )
             r.raise_for_status()
             results = r.json().get("results", [])
         except Exception:
             continue
 
-        # Sort newest first
         results.sort(key=lambda x: x.get("releaseDate", ""), reverse=True)
         for item in results:
             rel_str = item.get("releaseDate", "")[:10]
@@ -204,7 +210,6 @@ def find_latest_release(state: dict, token: str | None) -> dict | None:
             except ValueError:
                 continue
 
-            # Grab songs released within the last 7 days
             if (today - rel_date).days <= 7:
                 title = item.get("trackName", "")
                 art = item.get("artistName", artist)
@@ -225,8 +230,7 @@ def find_latest_release(state: dict, token: str | None) -> dict | None:
                     "spotify_url": sp_info["spotify_url"] if sp_info else "",
                     "apple_url": item.get("trackViewUrl", ""),
                 }
-        # Small delay to avoid hammering iTunes API across 50 artists
-        time.sleep(0.15)
+        time.sleep(0.1)
     return None
 
 
@@ -253,7 +257,7 @@ def generate_text(prompt: str, use_search: bool = False) -> str:
             except Exception as e:
                 last_err = e
                 print(f"[WARN] {model_name} (attempt {attempt+1}) failed: {e}")
-                time.sleep(2)
+                time.sleep(1)
     raise RuntimeError(f"All Gemini models failed: {last_err}")
 
 
@@ -293,9 +297,8 @@ def download_image_bytes(url: str | None) -> bytes | None:
     if not url:
         return None
     try:
-        r = requests.get(url, timeout=15)
+        r = requests.get(url, timeout=10)
         r.raise_for_status()
-        # Bluesky max image size is ~1MB
         if len(r.content) > 950_000:
             print("[WARN] Image size > 950KB, skipping image embed.")
             return None
@@ -339,4 +342,183 @@ def post_thread_to_bluesky(text: str, image_url: str | None = None, image_alt: s
         if idx == 0:
             root_ref = ref
         parent_ref = ref
-        print(f"[OK] Posted chunk {idx+1}/{len(
+        print(f"[OK] Posted chunk {idx+1}/{len(chunks)}")
+        time.sleep(0.5)
+
+
+# ==========================================
+# 4 CORE BOT MODES (FAST & CONCISE ENGLISH)
+# ==========================================
+def run_new_release(state: dict, token: str | None) -> None:
+    rel = find_latest_release(state, token)
+    if not rel:
+        print("[INFO] No unposted new releases found in this sample.")
+        return
+
+    link = rel["spotify_url"] or rel["apple_url"]
+    prompt = f"""
+You are a friendly, engaging music curator on social media.
+Write a short, easy-to-understand post in natural English about this new music release:
+- Title: {rel['title']}
+- Artist: {rel['artist']}
+- Album/Single: {rel['album']}
+- Genre: {rel['genre']}
+- Release date: {rel['release_date']}
+- Listen link: {link}
+
+REQUIRED rules:
+- Write entirely in simple, natural, easy-to-read English.
+- Maximum 250 words (concise and engaging for Bluesky).
+- Use a few fitting music emojis.
+- End with a short call-to-action to listen and include the exact link above.
+- Do NOT use markdown formatting (** or #).
+""".strip()
+
+    text = generate_text(prompt, use_search=False)
+    post_thread_to_bluesky(text, rel["cover_url"], f"Cover art for {rel['title']} by {rel['artist']}")
+    state["posted_releases"].append(rel["id"])
+    save_state(state)
+
+
+def run_top_chart(state: dict, token: str | None) -> None:
+    chart = fetch_itunes_top_songs(country="us", limit=10)
+    if not chart:
+        print("[ERROR] Failed to fetch today's top chart.")
+        return
+
+    today_str = datetime.now(WIB).strftime("%B %d, %Y")
+    chart_lines = "\n".join([f"{c['rank']}. {c['title']} - {c['artist']}" for c in chart])
+
+    prompt = f"""
+You are a friendly music curator on social media.
+Write a daily Top 10 Music Chart post for {today_str} based on this official chart data:
+{chart_lines}
+
+REQUIRED rules:
+- Write entirely in simple, natural, easy-to-read English.
+- Maximum 550 words (keep it crisp and scannable).
+- Clearly list all songs from #1 to #10 with brief, fun commentary on a few highlights.
+- End by asking readers which song they think will hold the #1 spot tomorrow.
+- Do NOT use markdown formatting (** or #).
+""".strip()
+
+    text = generate_text(prompt, use_search=False)
+    top_cover = chart[0].get("cover_url")
+    post_thread_to_bluesky(text, top_cover, f"Cover art for today's #1 song: {chart[0]['title']}")
+
+    state["last_chart_date"] = datetime.now(WIB).strftime("%Y-%m-%d")
+    state["daily_chart"] = chart
+    save_state(state)
+
+
+def run_bedah_lagu(state: dict, token: str | None) -> None:
+    chart = state.get("daily_chart", [])
+    if not chart:
+        print("[INFO] No Top 10 data in state.json yet, fetching fallback chart...")
+        chart = fetch_itunes_top_songs(country="us", limit=10)
+        state["daily_chart"] = chart
+
+    done = set(state.get("bedah_lagu_done", []))
+    target = next((c for c in chart if c["id"] not in done), None)
+    if not target:
+        print("[INFO] All Top 10 songs have been covered. Resetting history.")
+        state["bedah_lagu_done"] = []
+        target = chart[0]
+
+    sp_info = search_spotify_track(f"{target['title']} {target['artist']}", token)
+    cover_url = (sp_info["cover_url"] if sp_info and sp_info.get("cover_url") else target.get("cover_url"))
+    link = (sp_info["spotify_url"] if sp_info and sp_info.get("spotify_url") else target.get("apple_url", ""))
+
+    prompt = f"""
+You are a music journalist. Write an accurate, easy-to-read Song Breakdown based on verified facts from music sites/official credits for:
+- Title: {target['title']}
+- Artist: {target['artist']}
+
+Include facts verified via Google Search:
+1. Songwriter(s) & producer(s) (if publicly available)
+2. Genre and overall sound/vibe
+3. Release year / album & the story or meaning behind the song
+4. Listen link at the end: {link}
+
+REQUIRED rules:
+- Write entirely in simple, natural, easy-to-read English.
+- Maximum 550 words (keep it crisp and engaging for Bluesky).
+- Do not make up facts; if a specific credit (like producer) isn't found, just stick to verified details.
+- Do NOT use markdown formatting (** or #).
+""".strip()
+
+    text = generate_text(prompt, use_search=True)
+    post_thread_to_bluesky(text, cover_url, f"Cover art for {target['title']} by {target['artist']}")
+
+    state["bedah_lagu_done"].append(target["id"])
+    save_state(state)
+
+
+def run_bedah_artis(state: dict, token: str | None) -> None:
+    chart = state.get("daily_chart", [])
+    if not chart:
+        print("[INFO] No Top 10 data in state.json yet, fetching fallback chart...")
+        chart = fetch_itunes_top_songs(country="us", limit=10)
+        state["daily_chart"] = chart
+
+    done = set(state.get("bedah_artis_done", []))
+    target = next((c for c in chart if c["artist"].lower().strip() not in done), None)
+    if not target:
+        print("[INFO] All Top 10 artists have been covered. Resetting history.")
+        state["bedah_artis_done"] = []
+        target = chart[0]
+
+    artist_name = target["artist"]
+    photo_url, spotify_url = get_spotify_artist_image(artist_name, token)
+    if not photo_url:
+        photo_url = target.get("cover_url")
+
+    prompt = f"""
+You are a music journalist. Write an accurate, easy-to-read Artist Spotlight based on verified facts from online music articles for:
+- Stage name: {artist_name}
+
+Include facts verified via Google Search:
+1. Real name & hometown/country
+2. Background & how their career started
+3. Major achievements or signature musical style
+4. Their song currently on the chart: {target['title']}
+5. Spotify link (if available): {spotify_url}
+
+REQUIRED rules:
+- Write entirely in simple, natural, easy-to-read English.
+- Maximum 550 words (keep it crisp and engaging for Bluesky).
+- Do not invent biographical facts.
+- Do NOT use markdown formatting (** or #).
+""".strip()
+
+    text = generate_text(prompt, use_search=True)
+    post_thread_to_bluesky(text, photo_url, f"Photo of {artist_name}")
+
+    state["bedah_artis_done"].append(artist_name.lower().strip())
+    save_state(state)
+
+
+def main():
+    parser = argparse.ArgumentParser(description="Music Bluesky Bot")
+    parser.add_argument(
+        "mode",
+        choices=["new_release", "top_chart", "bedah_lagu", "bedah_artis"],
+        help="Select which bot mode to run",
+    )
+    args = parser.parse_args()
+
+    state = load_state()
+    token = get_spotify_token()
+
+    if args.mode == "new_release":
+        run_new_release(state, token)
+    elif args.mode == "top_chart":
+        run_top_chart(state, token)
+    elif args.mode == "bedah_lagu":
+        run_bedah_lagu(state, token)
+    elif args.mode == "bedah_artis":
+        run_bedah_artis(state, token)
+
+
+if __name__ == "__main__":
+    main()
