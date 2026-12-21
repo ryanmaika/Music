@@ -19,14 +19,6 @@
     },
     {
       "rank": 3,
-      "id": "hunter root - racin' to the grave",
-      "title": "Racin' to the Grave",
-      "artist": "Hunter Root",
-      "cover_url": "https://is1-ssl.mzstatic.com/image/thumb/Music211/v4/ba/25/99/ba2599b6-9b85-579a-8043-7c78f579edc1/6945e99a-9c22-4ad6-ad3f-958b025b9fbd.jpg/600x600bb.png",
-      "apple_url": "https://music.apple.com/us/album/racin-to-the-grave/6846288160?i=6846288161&uo=2"
-    },
-    {
-      "rank": 4,
       "id": "bismark music - who is your god",
       "title": "Who Is Your God",
       "artist": "Bismark music",
@@ -34,7 +26,7 @@
       "apple_url": "https://music.apple.com/us/album/who-is-your-god/6828984581?i=6828984582&uo=2"
     },
     {
-      "rank": 5,
+      "rank": 4,
       "id": "justice, tame impala, sza & king gizzard & the lizard wizard - flower in a hurricane",
       "title": "Flower In A Hurricane",
       "artist": "Justice, Tame Impala, SZA & King Gizzard & The Lizard Wizard",
@@ -42,12 +34,20 @@
       "apple_url": "https://music.apple.com/us/album/flower-in-a-hurricane/6844984231?i=6844987233&uo=2"
     },
     {
+      "rank": 5,
+      "id": "hunter root - racin' to the grave",
+      "title": "Racin' to the Grave",
+      "artist": "Hunter Root",
+      "cover_url": "https://is1-ssl.mzstatic.com/image/thumb/Music211/v4/ba/25/99/ba2599b6-9b85-579a-8043-7c78f579edc1/6945e99a-9c22-4ad6-ad3f-958b025b9fbd.jpg/600x600bb.png",
+      "apple_url": "https://music.apple.com/us/album/racin-to-the-grave/6846288160?i=6846288161&uo=2"
+    },
+    {
       "rank": 6,
-      "id": "darlene love - christmas (baby please come home)",
-      "title": "Christmas (Baby Please Come Home)",
-      "artist": "Darlene Love",
-      "cover_url": "https://is1-ssl.mzstatic.com/image/thumb/Music125/v4/2e/92/5f/2e925fa4-6a4e-a15e-7cfc-bb3f13f053e1/mzi.ermvbetx.jpg/600x600bb.png",
-      "apple_url": "https://music.apple.com/us/album/christmas-baby-please-come-home/336036941?i=336037344&uo=2"
+      "id": "jamie miller - babydoll",
+      "title": "Babydoll",
+      "artist": "Jamie Miller",
+      "cover_url": "https://is1-ssl.mzstatic.com/image/thumb/Music211/v4/e6/15/d2/e615d28f-70b5-e43a-b3c8-460dca39c9e5/26UMGIM97516.rgb.jpg/600x600bb.png",
+      "apple_url": "https://music.apple.com/us/album/babydoll/6794168372?i=6794168373&uo=2"
     },
     {
       "rank": 7,
@@ -59,27 +59,27 @@
     },
     {
       "rank": 8,
-      "id": "jamie miller - babydoll",
-      "title": "Babydoll",
-      "artist": "Jamie Miller",
-      "cover_url": "https://is1-ssl.mzstatic.com/image/thumb/Music211/v4/e6/15/d2/e615d28f-70b5-e43a-b3c8-460dca39c9e5/26UMGIM97516.rgb.jpg/600x600bb.png",
-      "apple_url": "https://music.apple.com/us/album/babydoll/6794168372?i=6794168373&uo=2"
-    },
-    {
-      "rank": 9,
-      "id": "wham! - last christmas (single version)",
-      "title": "Last Christmas (Single Version)",
-      "artist": "Wham!",
-      "cover_url": "https://is1-ssl.mzstatic.com/image/thumb/Music114/v4/eb/4a/f9/eb4af984-fc68-56ab-7b89-1d070c04e1dd/5099765318524.jpg/600x600bb.png",
-      "apple_url": "https://music.apple.com/us/album/last-christmas-single-version/202117886?i=202117984&uo=2"
-    },
-    {
-      "rank": 10,
       "id": "kelly clarkson - underneath the tree",
       "title": "Underneath the Tree",
       "artist": "Kelly Clarkson",
       "cover_url": "https://is1-ssl.mzstatic.com/image/thumb/Music/v4/ee/40/2d/ee402d50-4a55-bcbe-b71c-6690784d4d37/886444201209.jpg/600x600bb.png",
       "apple_url": "https://music.apple.com/us/album/underneath-the-tree/720861443?i=720861445&uo=2"
+    },
+    {
+      "rank": 9,
+      "id": "brenda lee - rockin' around the christmas tree (single)",
+      "title": "Rockin' Around the Christmas Tree (Single)",
+      "artist": "Brenda Lee",
+      "cover_url": "https://is1-ssl.mzstatic.com/image/thumb/Music116/v4/d4/ea/6b/d4ea6b89-f9ac-f476-270d-66931315bc4c/06UMGIM02727.rgb.jpg/600x600bb.png",
+      "apple_url": "https://music.apple.com/us/album/rockin-around-the-christmas-tree-single/1444032014?i=1444032015&uo=2"
+    },
+    {
+      "rank": 10,
+      "id": "darlene love - christmas (baby please come home)",
+      "title": "Christmas (Baby Please Come Home)",
+      "artist": "Darlene Love",
+      "cover_url": "https://is1-ssl.mzstatic.com/image/thumb/Music125/v4/2e/92/5f/2e925fa4-6a4e-a15e-7cfc-bb3f13f053e1/mzi.ermvbetx.jpg/600x600bb.png",
+      "apple_url": "https://music.apple.com/us/album/christmas-baby-please-come-home/336036941?i=336037344&uo=2"
     }
   ],
   "posted_releases": [
