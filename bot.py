@@ -34,8 +34,8 @@ SPOTIFY_SEARCH_LIMIT = 10
 
 # Gemini fallback model chain
 GEMINI_MODELS = [
-    "gemini-2.5-flash",
-    "gemini-2.0-flash",
+    "gemini-3.5-flash-lite",
+    "gemini-3.8-flash",
 ]
 
 # Keyword genre/tema acak untuk memilih lagu atau penyanyi bebas dari Spotify API
