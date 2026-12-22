@@ -2,25 +2,26 @@ name: Music Bluesky
 
 on:
   schedule:
-    # 1. Rilis lagu baru tiap 1 jam (menit :17, di luar jam sibuk)
-    - cron: '17 * * * *'
-    # 2. Bedah lagu — target 12:00 WIB (set 11:53 WIB = 04:53 UTC)
-    - cron: '53 4 * * *'
-    # 3. Bedah penyanyi — target 17:00 WIB (set 16:53 WIB = 09:53 UTC)
-    - cron: '53 9 * * *'
-    # 4. Top 10 Tangga Lagu — target 20:00 WIB (set 19:53 WIB = 12:53 UTC)
-    - cron: '53 12 * * *'
+    # 1. Rilisan terbaru (cek setiap jam; otomatis berhenti jika sudah 10/hari)
+    - cron: "0 * * * *"
+    # 2. Bedah lagu (setiap hari jam 10.00 WIB = 03.00 UTC)
+    - cron: "0 3 * * *"
+    # 3. Bedah penyanyi (setiap hari jam 16.00 WIB = 09.00 UTC)
+    - cron: "0 9 * * *"
+    # 4. Tangga lagu 1-10 (setiap Minggu jam 21.00 WIB = 14.00 UTC)
+    - cron: "0 14 * * 0"
+
   workflow_dispatch:
     inputs:
       mode:
-        description: 'Pilih mode untuk tes manual'
+        description: "Pilih mode yang ingin dijalankan manual"
         required: true
         type: choice
         options:
           - new_release
-          - top_chart
           - bedah_lagu
           - bedah_artis
+          - top_chart
 
 permissions:
   contents: write
@@ -30,54 +31,47 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - name: Checkout repository
-        uses: actions/checkout@v5
+        uses: actions/checkout@v4
 
-      - name: Setup Python
-        uses: actions/setup-python@v6
+      - name: Set up Python
+        uses: actions/setup-python@v5
         with:
-          python-version: '3.12'
-          cache: 'pip'
+          python-version: "3.11"
 
       - name: Install dependencies
-        run: pip install -r requirements.txt
+        run: |
+          pip install --upgrade pip
+          pip install requests atproto google-genai
 
-      - name: Determine mode and run bot
+      - name: Determine bot mode
+        id: select_mode
+        run: |
+          if [ "${{ github.event_name }}" = "workflow_dispatch" ]; then
+            echo "mode=${{ github.event.inputs.mode }}" >> "$GITHUB_OUTPUT"
+          elif [ "${{ github.event.schedule }}" = "0 3 * * *" ]; then
+            echo "mode=bedah_lagu" >> "$GITHUB_OUTPUT"
+          elif [ "${{ github.event.schedule }}" = "0 9 * * *" ]; then
+            echo "mode=bedah_artis" >> "$GITHUB_OUTPUT"
+          elif [ "${{ github.event.schedule }}" = "0 14 * * 0" ]; then
+            echo "mode=top_chart" >> "$GITHUB_OUTPUT"
+          else
+            echo "mode=new_release" >> "$GITHUB_OUTPUT"
+          fi
+
+      - name: Run bot.py
         env:
           BSKY_HANDLE: ${{ secrets.BSKY_HANDLE }}
           BSKY_PASSWORD: ${{ secrets.BSKY_PASSWORD }}
           GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
           SPOTIFY_CLIENT_ID: ${{ secrets.SPOTIFY_CLIENT_ID }}
           SPOTIFY_CLIENT_SECRET: ${{ secrets.SPOTIFY_CLIENT_SECRET }}
-          EVENT_NAME: ${{ github.event_name }}
-          SCHEDULE: ${{ github.event.schedule }}
-          MANUAL_MODE: ${{ github.event.inputs.mode }}
-        run: |
-          if [ "$EVENT_NAME" = "workflow_dispatch" ]; then
-            MODE="$MANUAL_MODE"
-          elif [ "$SCHEDULE" = "53 4 * * *" ]; then
-            MODE="bedah_lagu"
-          elif [ "$SCHEDULE" = "53 9 * * *" ]; then
-            MODE="bedah_artis"
-          elif [ "$SCHEDULE" = "53 12 * * *" ]; then
-            MODE="top_chart"
-          else
-            MODE="new_release"
-          fi
-          echo "Running mode: $MODE"
-          echo "=== Cek isi folder & jumlah baris bot.py ==="
-          ls -la
-          wc -l bot.py
-          tail -n 10 bot.py
-          echo "=== Menjalankan bot.py ==="
-          python -u bot.py "$MODE"
+        run: python bot.py "${{ steps.select_mode.outputs.mode }}"
 
       - name: Commit updated state.json
         run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
           if [ -f data/state.json ]; then
-            git config --local user.email "github-actions[bot]@users.noreply.github.com"
-            git config --local user.name "github-actions[bot]"
             git add data/state.json
-            git diff --staged --quiet || (git commit -m "chore: update bot state" && git push)
-          else
-            echo "data/state.json belum ada, skip commit."
+            git diff --cached --quiet || (git commit -m "chore: update state.json [skip ci]" && git push)
           fi
