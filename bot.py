@@ -234,9 +234,9 @@ def fetch_random_spotify_artist(state: dict, token: str) -> dict | None:
     done = set(state.get("bedah_artis_done", []))
     headers = {"Authorization": f"Bearer {token}"}
 
-    for _ in range(5):
+    for attempt in range(5):
         seed = random.choice(DISCOVERY_SEEDS)
-        offset = random.randint(0, 50)
+        offset = random.randint(0, 20)
         try:
             r = requests.get(
                 "https://api.spotify.com/v1/search",
@@ -246,6 +246,7 @@ def fetch_random_spotify_artist(state: dict, token: str) -> dict | None:
                     "type": "artist",
                     "limit": SPOTIFY_SEARCH_LIMIT,
                     "offset": offset,
+                    "market": PRIORITY_MARKET,
                 },
                 timeout=10,
             )
@@ -257,9 +258,16 @@ def fetch_random_spotify_artist(state: dict, token: str) -> dict | None:
                 continue
 
             items = r.json().get("artists", {}).get("items", [])
+            if not items:
+                print(f"[INFO] Hasil search kosong (q={seed}, offset={offset}), coba seed lain...")
+                continue
+
             random.shuffle(items)
             for a in items:
-                if a["id"] in done or not a.get("images") or a.get("popularity", 0) < 40:
+                if not a or a.get("id") in done:
+                    continue
+                images = a.get("images", [])
+                if not images:
                     continue
                 return {
                     "id": a["id"],
@@ -267,9 +275,10 @@ def fetch_random_spotify_artist(state: dict, token: str) -> dict | None:
                     "genres": a.get("genres", []),
                     "followers": a.get("followers", {}).get("total", 0),
                     "popularity": a.get("popularity", 0),
-                    "photo_url": a["images"][0]["url"],
+                    "photo_url": images[0]["url"],
                     "spotify_url": a.get("external_urls", {}).get("spotify", ""),
                 }
+            print(f"[INFO] Semua artis di halaman ini sudah pernah dibedah / tanpa foto (attempt {attempt + 1}).")
         except Exception as e:
             print(f"[WARN] Error search artis acak di Spotify: {e}")
     return None
