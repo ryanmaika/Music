@@ -22,7 +22,7 @@ STATE_FILE = Path("data/state.json")
 BSKY_HANDLE = os.environ.get("BSKY_HANDLE", "")
 BSKY_PASSWORD = os.environ.get("BSKY_PASSWORD", "")
 GEMINI_API_KEY = os.environ.get("GEMINI_API_KEY", "")
-MISTRAL_API_KEY = os.environ.get("MISTRAL_API_KEY", "")
+GROQ_API_KEY = os.environ.get("GROQ_API_KEY", "")
 SPOTIFY_CLIENT_ID = os.environ.get("SPOTIFY_CLIENT_ID", "")
 SPOTIFY_CLIENT_SECRET = os.environ.get("SPOTIFY_CLIENT_SECRET", "")
 
@@ -34,8 +34,8 @@ MAX_RELEASES_PER_RUN = 2
 # Batas aman Spotify Web API Search saat ini
 SPOTIFY_SEARCH_LIMIT = 10
 
-# Model Mistral untuk new_release & top_chart
-MISTRAL_MODEL = "mistral-small-latest"
+# Model Groq untuk new_release & top_chart
+GROQ_MODEL = "llama-3.3-70b-versatile"
 
 # Gemini fallback model chain untuk bedah_lagu & bedah_artis (dengan Google Search)
 GEMINI_MODELS = [
@@ -343,16 +343,16 @@ def fetch_spotify_top_10(token: str) -> list[dict]:
 
 
 # ==========================================
-# MISTRAL AI API (UNTUK new_release & top_chart)
+# GROQ API (UNTUK new_release & top_chart)
 # ==========================================
-def generate_text_mistral(prompt: str, model: str = MISTRAL_MODEL) -> str:
-    if not MISTRAL_API_KEY:
-        raise ValueError("MISTRAL_API_KEY is empty or missing.")
-    print(f"[INFO] Calling Mistral model: {model}...")
+def generate_text_groq(prompt: str, model: str = GROQ_MODEL) -> str:
+    if not GROQ_API_KEY:
+        raise ValueError("GROQ_API_KEY is empty or missing.")
+    print(f"[INFO] Calling Groq model: {model}...")
     r = requests.post(
-        "https://api.mistral.ai/v1/chat/completions",
+        "https://api.groq.com/openai/v1/chat/completions",
         headers={
-            "Authorization": f"Bearer {MISTRAL_API_KEY}",
+            "Authorization": f"Bearer {GROQ_API_KEY}",
             "Content-Type": "application/json",
         },
         json={
@@ -363,9 +363,9 @@ def generate_text_mistral(prompt: str, model: str = MISTRAL_MODEL) -> str:
         timeout=30,
     )
     if not r.ok:
-        raise RuntimeError(f"Mistral API error {r.status_code}: {r.text}")
+        raise RuntimeError(f"Groq API error {r.status_code}: {r.text}")
     text = r.json()["choices"][0]["message"]["content"]
-    print(f"[OK] Mistral responded ({len(text)} chars).")
+    print(f"[OK] Groq responded ({len(text)} chars).")
     return text.strip()
 
 
@@ -503,7 +503,7 @@ def post_thread_to_bluesky(
 # 4 CORE BOT MODES (NO WORD LIMIT)
 # ==========================================
 def run_new_release(state: dict, token: str) -> None:
-    """1. Rilisan lagu terbaru hari ini (Mistral API, prioritas US, maks 10/hari)."""
+    """1. Rilisan lagu terbaru hari ini (Groq API, prioritas US, maks 10/hari)."""
     today_str = datetime.now(WIB).strftime("%Y-%m-%d")
     if state.get("daily_release_date") != today_str:
         state["daily_release_date"] = today_str
@@ -547,7 +547,7 @@ Rules:
 - End with the exact Spotify link above.
 """.strip()
 
-        text = generate_text_mistral(prompt)
+        text = generate_text_groq(prompt)
         post_thread_to_bluesky(
             text,
             rel["cover_url"],
@@ -636,7 +636,7 @@ Rules:
 
 
 def run_top_chart(state: dict, token: str) -> None:
-    """4. Tangga lagu 1-10 dari Spotify API (Mistral API, Minggu jam 21.00 WIB)."""
+    """4. Tangga lagu 1-10 dari Spotify API (Groq API, Minggu jam 21.00 WIB)."""
     chart = fetch_spotify_top_10(token)
     if not chart:
         print("[ERROR] Gagal mengambil data tangga lagu dari Spotify API.")
@@ -662,7 +662,7 @@ Rules:
 - Do NOT use markdown formatting (** or #).
 """.strip()
 
-    text = generate_text_mistral(prompt)
+    text = generate_text_groq(prompt)
     top_cover = chart[0].get("cover_url")
     post_thread_to_bluesky(
         text,
@@ -676,7 +676,7 @@ Rules:
 
 
 def main():
-    parser = argparse.ArgumentParser(description="Music Bluesky Bot (Spotify + Mistral + Gemini)")
+    parser = argparse.ArgumentParser(description="Music Bluesky Bot (Spotify + Groq + Gemini)")
     parser.add_argument(
         "mode",
         choices=["new_release", "bedah_lagu", "bedah_artis", "top_chart"],
