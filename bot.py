@@ -28,7 +28,7 @@ SPOTIFY_CLIENT_SECRET = os.environ.get("SPOTIFY_CLIENT_SECRET", "")
 
 # Prioritas region & batas rilisan harian
 PRIORITY_MARKET = "US"
-MAX_NEW_RELEASES_PER_DAY = 10
+MAX_NEW_RELEASES_PER_DAY = 3
 MAX_RELEASES_PER_RUN = 2
 
 # Batas aman Spotify Web API Search saat ini
