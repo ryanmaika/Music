@@ -1,669 +1,78 @@
-import argparse
-import base64
-import json
-import os
-import random
-import re
-import time
-from datetime import datetime, timezone, timedelta
-from pathlib import Path
-
-import requests
-from atproto import Client, models
-from google import genai
-from google.genai import types
-
-# ==========================================
-# CONFIGURATION & ENV
-# ==========================================
-WIB = timezone(timedelta(hours=7))
-STATE_FILE = Path("data/state.json")
-
-BSKY_HANDLE = os.environ.get("BSKY_HANDLE", "")
-BSKY_PASSWORD = os.environ.get("BSKY_PASSWORD", "")
-GEMINI_API_KEY = os.environ.get("GEMINI_API_KEY", "")
-SPOTIFY_CLIENT_ID = os.environ.get("SPOTIFY_CLIENT_ID", "")
-SPOTIFY_CLIENT_SECRET = os.environ.get("SPOTIFY_CLIENT_SECRET", "")
-
-# Prioritas region & batas rilisan harian
-PRIORITY_MARKET = "US"
-MAX_NEW_RELEASES_PER_DAY = 10
-
-# Batas aman Spotify Web API Search saat ini
-SPOTIFY_SEARCH_LIMIT = 10
-
-# Gemini fallback model chain
-GEMINI_MODELS = [
-    "gemini-3.5-flash-lite",
-    "gemini-3.8-flash",
-]
-
-# Keyword genre/tema acak untuk memilih lagu atau penyanyi bebas dari Spotify API
-DISCOVERY_SEEDS = [
-    "pop", "rock", "r&b", "hip-hop", "indie", "alternative",
-    "jazz", "soul", "k-pop", "electronic", "folk", "acoustic",
-    "a", "e", "i", "o", "love", "night", "time", "star",
-]
-
-
-# ==========================================
-# STATE MANAGEMENT (ANTI-DUPLICATE & LIMIT)
-# ==========================================
-def load_state() -> dict:
-    if not STATE_FILE.exists():
-        STATE_FILE.parent.mkdir(parents=True, exist_ok=True)
-        return {
-            "last_chart_date": "",
-            "daily_release_date": "",
-            "daily_release_count": 0,
-            "weekly_chart": [],
-            "posted_releases": [],
-            "bedah_lagu_done": [],
-            "bedah_artis_done": [],
-        }
-    with open(STATE_FILE, "r", encoding="utf-8") as f:
-        data = json.load(f)
-    data.setdefault("daily_release_date", "")
-    data.setdefault("daily_release_count", 0)
-    data.setdefault("weekly_chart", [])
-    return data
-
-
-def save_state(state: dict) -> None:
-    STATE_FILE.parent.mkdir(parents=True, exist_ok=True)
-    state["posted_releases"] = state["posted_releases"][-500:]
-    state["bedah_lagu_done"] = state["bedah_lagu_done"][-300:]
-    state["bedah_artis_done"] = state["bedah_artis_done"][-300:]
-    with open(STATE_FILE, "w", encoding="utf-8") as f:
-        json.dump(state, f, indent=2, ensure_ascii=False)
-
-
-# ==========================================
-# SPOTIFY API HELPERS
-# ==========================================
-def get_spotify_token() -> str:
-    if not SPOTIFY_CLIENT_ID or not SPOTIFY_CLIENT_SECRET:
-        raise ValueError("SPOTIFY_CLIENT_ID atau SPOTIFY_CLIENT_SECRET belum di-set.")
-    auth_str = f"{SPOTIFY_CLIENT_ID}:{SPOTIFY_CLIENT_SECRET}"
-    b64_auth = base64.b64encode(auth_str.encode()).decode()
-    r = requests.post(
-        "https://accounts.spotify.com/api/token",
-        headers={"Authorization": f"Basic {b64_auth}"},
-        data={"grant_type": "client_credentials"},
-        timeout=10,
-    )
-    r.raise_for_status()
-    print("[OK] Spotify token fetched.")
-    return r.json()["access_token"]
-
-
-def find_today_releases(
-    state: dict,
-    token: str,
-    limit_needed: int,
-    country: str = PRIORITY_MARKET,
-) -> list[dict]:
-    """
-    Mengambil rilisan baru di Spotify (prioritas US) via /v1/search tag:new
-    dengan limit=10 dan beberapa halaman offset, lalu memfilter release_date hari ini.
-    """
-    today_str = datetime.now(WIB).strftime("%Y-%m-%d")
-    posted = set(state.get("posted_releases", []))
-    found: dict[str, dict] = {}
-    headers = {"Authorization": f"Bearer {token}"}
-
-    for offset in (0, 10, 20, 30, 40):
-        try:
-            r = requests.get(
-                "https://api.spotify.com/v1/search",
-                headers=headers,
-                params={
-                    "q": "tag:new",
-                    "type": "album",
-                    "market": country,
-                    "limit": SPOTIFY_SEARCH_LIMIT,
-                    "offset": offset,
-                },
-                timeout=10,
-            )
-            if not r.ok:
-                print(
-                    f"[WARN] Gagal fetch search tag:new (offset={offset}): "
-                    f"{r.status_code} - {r.text}"
-                )
-                break
-
-            items = r.json().get("albums", {}).get("items", [])
-            if not items:
-                break
-
-            for alb in items:
-                album_id = alb.get("id", "")
-                rel_date = alb.get("release_date", "")
-                if (
-                    rel_date != today_str
-                    or not album_id
-                    or album_id in posted
-                    or album_id in found
-                ):
-                    continue
-                images = alb.get("images", [])
-                found[album_id] = {
-                    "id": album_id,
-                    "title": alb.get("name", ""),
-                    "artist": ", ".join(a["name"] for a in alb.get("artists", [])),
-                    "album_type": alb.get("album_type", "single"),
-                    "release_date": rel_date,
-                    "total_tracks": alb.get("total_tracks", 1),
-                    "cover_url": images[0]["url"] if images else None,
-                    "spotify_url": alb.get("external_urls", {}).get("spotify", ""),
-                }
-        except Exception as e:
-            print(f"[WARN] Error fetch search tag:new (offset={offset}): {e}")
-            break
-
-    releases = list(found.values())[:limit_needed]
-    print(
-        f"[INFO] Ditemukan {len(found)} rilisan baru ({country}) hari ini ({today_str}); "
-        f"akan diproses: {len(releases)}."
-    )
-    return releases
-
-
-def fetch_random_spotify_track(state: dict, token: str) -> dict | None:
-    """Memilih satu lagu secara bebas dari Spotify API yang belum pernah dibedah."""
-    done = set(state.get("bedah_lagu_done", []))
-    headers = {"Authorization": f"Bearer {token}"}
-
-    for _ in range(5):
-        seed = random.choice(DISCOVERY_SEEDS)
-        offset = random.randint(0, 50)
-        try:
-            r = requests.get(
-                "https://api.spotify.com/v1/search",
-                headers=headers,
-                params={
-                    "q": seed,
-                    "type": "track",
-                    "limit": SPOTIFY_SEARCH_LIMIT,
-                    "offset": offset,
-                    "market": PRIORITY_MARKET,
-                },
-                timeout=10,
-            )
-            if not r.ok:
-                print(
-                    f"[WARN] Gagal search lagu acak (q={seed}, offset={offset}): "
-                    f"{r.status_code} - {r.text}"
-                )
-                continue
-
-            items = r.json().get("tracks", {}).get("items", [])
-            random.shuffle(items)
-            for t in items:
-                if t["id"] in done:
-                    continue
-                images = t.get("album", {}).get("images", [])
-                return {
-                    "id": t["id"],
-                    "title": t["name"],
-                    "artist": t["artists"][0]["name"],
-                    "album": t["album"]["name"],
-                    "release_date": t["album"].get("release_date", ""),
-                    "popularity": t.get("popularity", 0),
-                    "cover_url": images[0]["url"] if images else None,
-                    "spotify_url": t.get("external_urls", {}).get("spotify", ""),
-                }
-        except Exception as e:
-            print(f"[WARN] Error search lagu acak di Spotify: {e}")
-    return None
-
-
-def fetch_random_spotify_artist(state: dict, token: str) -> dict | None:
-    """Memilih satu penyanyi secara bebas dari Spotify API yang belum pernah dibedah."""
-    done = set(state.get("bedah_artis_done", []))
-    headers = {"Authorization": f"Bearer {token}"}
-
-    for _ in range(5):
-        seed = random.choice(DISCOVERY_SEEDS)
-        offset = random.randint(0, 50)
-        try:
-            r = requests.get(
-                "https://api.spotify.com/v1/search",
-                headers=headers,
-                params={
-                    "q": seed,
-                    "type": "artist",
-                    "limit": SPOTIFY_SEARCH_LIMIT,
-                    "offset": offset,
-                },
-                timeout=10,
-            )
-            if not r.ok:
-                print(
-                    f"[WARN] Gagal search artis acak (q={seed}, offset={offset}): "
-                    f"{r.status_code} - {r.text}"
-                )
-                continue
-
-            items = r.json().get("artists", {}).get("items", [])
-            random.shuffle(items)
-            for a in items:
-                if a["id"] in done or not a.get("images") or a.get("popularity", 0) < 40:
-                    continue
-                return {
-                    "id": a["id"],
-                    "name": a["name"],
-                    "genres": a.get("genres", []),
-                    "followers": a.get("followers", {}).get("total", 0),
-                    "popularity": a.get("popularity", 0),
-                    "photo_url": a["images"][0]["url"],
-                    "spotify_url": a.get("external_urls", {}).get("spotify", ""),
-                }
-        except Exception as e:
-            print(f"[WARN] Error search artis acak di Spotify: {e}")
-    return None
-
-
-def fetch_spotify_top_10(token: str) -> list[dict]:
-    """
-    Mengambil kandidat lagu populer dari Spotify API (market US) menggunakan limit=10
-    dan beberapa halaman offset, lalu mengurutkannya berdasarkan skor popularity tertinggi.
-    """
-    collected: dict[str, dict] = {}
-    current_year = datetime.now(WIB).year
-    headers = {"Authorization": f"Bearer {token}"}
-
-    for query in [f"year:{current_year}", "top", "hits"]:
-        for offset in (0, 10):
-            try:
-                r = requests.get(
-                    "https://api.spotify.com/v1/search",
-                    headers=headers,
-                    params={
-                        "q": query,
-                        "type": "track",
-                        "limit": SPOTIFY_SEARCH_LIMIT,
-                        "offset": offset,
-                        "market": PRIORITY_MARKET,
-                    },
-                    timeout=10,
-                )
-                if not r.ok:
-                    print(
-                        f"[WARN] Gagal fetch kandidat chart ({query}, offset={offset}): "
-                        f"{r.status_code} - {r.text}"
-                    )
-                    break
-
-                items = r.json().get("tracks", {}).get("items", [])
-                if not items:
-                    break
-
-                for t in items:
-                    tid = t["id"]
-                    if tid not in collected:
-                        images = t.get("album", {}).get("images", [])
-                        collected[tid] = {
-                            "id": tid,
-                            "title": t["name"],
-                            "artist": t["artists"][0]["name"],
-                            "album": t["album"]["name"],
-                            "popularity": t.get("popularity", 0),
-                            "cover_url": images[0]["url"] if images else None,
-                            "spotify_url": t.get("external_urls", {}).get("spotify", ""),
-                        }
-            except Exception as e:
-                print(
-                    f"[WARN] Error fetch kandidat chart Spotify ({query}, offset={offset}): {e}"
-                )
-                break
-
-    if not collected:
-        return []
-
-    sorted_tracks = sorted(
-        collected.values(),
-        key=lambda x: x["popularity"],
-        reverse=True,
-    )[:10]
-
-    for idx, t in enumerate(sorted_tracks, start=1):
-        t["rank"] = idx
-
-    print(
-        f"[OK] Berhasil menyusun Top 10 dari {len(collected)} lagu Spotify ({PRIORITY_MARKET})."
-    )
-    return sorted_tracks
-
-
-# ==========================================
-# GOOGLE GEMINI API (WITH SEARCH GROUNDING)
-# ==========================================
-def generate_text(prompt: str, use_search: bool = False) -> str:
-    if not GEMINI_API_KEY:
-        raise ValueError("GEMINI_API_KEY is empty or missing.")
-    client = genai.Client(api_key=GEMINI_API_KEY)
-    config_kwargs = {"temperature": 0.7}
-    if use_search:
-        config_kwargs["tools"] = [types.Tool(google_search=types.GoogleSearch())]
-
-    last_err = None
-    for model_name in GEMINI_MODELS:
-        for attempt in range(2):
-            try:
-                print(f"[INFO] Calling Gemini model: {model_name} (attempt {attempt + 1})...")
-                resp = client.models.generate_content(
-                    model=model_name,
-                    contents=prompt,
-                    config=types.GenerateContentConfig(**config_kwargs),
-                )
-                if resp and resp.text:
-                    print(f"[OK] Gemini responded ({len(resp.text)} chars).")
-                    return resp.text.strip()
-            except Exception as e:
-                last_err = e
-                print(f"[WARN] {model_name} (attempt {attempt + 1}) failed: {e}")
-                time.sleep(1)
-    raise RuntimeError(f"All Gemini models failed: {last_err}")
-
-
-# ==========================================
-# BLUESKY THREAD SPLITTER & PUBLISHER
-# ==========================================
-def split_into_chunks(text: str, max_len: int = 290) -> list[str]:
-    """Memecah teks panjang menjadi banyak post Bluesky tanpa memotong kata."""
-    text = re.sub(r"\*\*(.*?)\*\*", r"\1", text)
-    text = re.sub(r"^#{1,3}\s*", "", text, flags=re.MULTILINE)
-
-    paragraphs = [p.strip() for p in text.split("\n\n") if p.strip()]
-    chunks = []
-    current = ""
-
-    for p in paragraphs:
-        if len(current) + len(p) + 2 <= max_len:
-            current = f"{current}\n\n{p}".strip() if current else p
-        else:
-            if current:
-                chunks.append(current)
-                current = ""
-            words = p.split()
-            for w in words:
-                if len(current) + len(w) + 1 <= max_len:
-                    current = f"{current} {w}".strip() if current else w
-                else:
-                    if current:
-                        chunks.append(current)
-                    current = w
-    if current:
-        chunks.append(current)
-    return chunks
-
-
-def download_image_bytes(url: str | None) -> bytes | None:
-    if not url:
-        return None
-    try:
-        r = requests.get(url, timeout=10)
-        r.raise_for_status()
-        if len(r.content) > 950_000:
-            print("[WARN] Image size > 950KB, skipping image embed.")
-            return None
-        return r.content
-    except Exception as e:
-        print(f"[WARN] Failed to download image: {e}")
-        return None
-
-
-def post_thread_to_bluesky(
-    text: str,
-    image_url: str | None = None,
-    image_alt: str = "Music artwork",
-) -> None:
-    if not BSKY_HANDLE or not BSKY_PASSWORD:
-        raise ValueError("BSKY_HANDLE or BSKY_PASSWORD is empty or missing.")
-    print(f"[INFO] Logging into Bluesky as {BSKY_HANDLE}...")
-    client = Client()
-    client.login(BSKY_HANDLE, BSKY_PASSWORD)
-    print("[OK] Bluesky login successful.")
-
-    chunks = split_into_chunks(text, max_len=290)
-    if not chunks:
-        raise ValueError("Generated post text is empty.")
-
-    embed = None
-    img_bytes = download_image_bytes(image_url)
-    if img_bytes:
-        upload = client.upload_blob(img_bytes)
-        embed = models.AppBskyEmbedImages.Main(
-            images=[
-                models.AppBskyEmbedImages.Image(
-                    alt=image_alt[:300],
-                    image=upload.blob,
-                )
-            ]
-        )
-
-    root_ref = None
-    parent_ref = None
-
-    for idx, chunk in enumerate(chunks):
-        post_kwargs = {"text": chunk}
-        if idx == 0 and embed:
-            post_kwargs["embed"] = embed
-        if root_ref and parent_ref:
-            post_kwargs["reply_to"] = models.AppBskyFeedPost.ReplyRef(
-                parent=parent_ref,
-                root=root_ref,
-            )
-
-        res = client.send_post(**post_kwargs)
-        ref = models.create_strong_ref(res)
-        if idx == 0:
-            root_ref = ref
-        parent_ref = ref
-        print(f"[OK] Posted chunk {idx + 1}/{len(chunks)}")
-        time.sleep(0.5)
-
-
-# ==========================================
-# 4 CORE BOT MODES (NO WORD LIMIT)
-# ==========================================
-def run_new_release(state: dict, token: str) -> None:
-    """1. Rilisan lagu terbaru hari ini (prioritas US, maksimal 10 rilisan/hari)."""
-    today_str = datetime.now(WIB).strftime("%Y-%m-%d")
-    if state.get("daily_release_date") != today_str:
-        state["daily_release_date"] = today_str
-        state["daily_release_count"] = 0
-
-    remaining = MAX_NEW_RELEASES_PER_DAY - state.get("daily_release_count", 0)
-    if remaining <= 0:
-        print(
-            f"[SKIP] Batas maksimal {MAX_NEW_RELEASES_PER_DAY} rilisan hari ini "
-            f"({today_str}) sudah tercapai."
-        )
-        return
-
-    releases = find_today_releases(
-        state,
-        token,
-        limit_needed=remaining,
-        country=PRIORITY_MARKET,
-    )
-    if not releases:
-        print("[SKIP] Tidak ada rilisan baru hari ini.")
-        save_state(state)
-        return
-
-    for rel in releases:
-        prompt = f"""
-You are a music curator on social media.
-Write an informative post about this brand-new music release from Spotify:
-- Artist: {rel['artist']}
-- Title: {rel['title']}
-- Type: {rel['album_type']} ({rel['total_tracks']} track(s))
-- Release Date: {rel['release_date']}
-- Spotify Link: {rel['spotify_url']}
-
-Rules:
-- Always include the artist name and song/album title clearly.
-- Use Google Search to check if there is verified background info, credits, or story about this release. If found, include it in full detail. If no info is available yet, simply skip the extra info and keep the post factual.
-- No word limit. Write as clearly and thoroughly as the verified information allows.
-- Do NOT use markdown formatting (** or #).
-- End with the exact Spotify link above.
-""".strip()
-
-        text = generate_text(prompt, use_search=True)
-        post_thread_to_bluesky(
-            text,
-            rel["cover_url"],
-            f"Cover art for {rel['title']} by {rel['artist']}",
-        )
-        state["posted_releases"].append(rel["id"])
-        state["daily_release_count"] += 1
-        save_state(state)
-        time.sleep(2)
-
-
-def run_bedah_lagu(state: dict, token: str) -> None:
-    """2. Bedah lagu acak dari Spotify API (1x sehari jam 10.00 WIB)."""
-    target = fetch_random_spotify_track(state, token)
-    if not target:
-        print("[ERROR] Gagal memilih lagu acak dari Spotify.")
-        return
-
-    prompt = f"""
-You are a music journalist writing an in-depth Song Breakdown (Bedah Lagu).
-Song selected from Spotify:
-- Artist: {target['artist']}
-- Title: {target['title']}
-- Album: {target['album']}
-- Release Date: {target['release_date']}
-- Spotify Link: {target['spotify_url']}
-
-Use Google Search to gather verified facts from music magazines, interviews, and trusted sources, then cover:
-1. Artist name & song title
-2. The full story and meaning behind the song
-3. Songwriting, production credits, and musical style (only if verified)
-4. Reception or interesting trivia (only if verified)
-5. End with the exact Spotify link above.
-
-Rules:
-- No word limit. Provide a rich, detailed, easy-to-read story.
-- Do NOT invent facts; only include verified information from search results.
-- Do NOT use markdown formatting (** or #).
-""".strip()
-
-    text = generate_text(prompt, use_search=True)
-    post_thread_to_bluesky(
-        text,
-        target["cover_url"],
-        f"Cover art for {target['title']} by {target['artist']}",
-    )
-
-    state["bedah_lagu_done"].append(target["id"])
-    save_state(state)
-
-
-def run_bedah_artis(state: dict, token: str) -> None:
-    """3. Bedah penyanyi acak dari Spotify API (1x sehari)."""
-    artist = fetch_random_spotify_artist(state, token)
-    if not artist:
-        print("[ERROR] Gagal memilih penyanyi acak dari Spotify.")
-        return
-
-    genres_str = ", ".join(artist["genres"]) if artist["genres"] else "Not listed"
-    prompt = f"""
-You are a music journalist writing an in-depth Artist Spotlight (Bedah Penyanyi).
-Artist selected from Spotify:
-- Name: {artist['name']}
-- Genres on Spotify: {genres_str}
-- Spotify Followers: {artist['followers']:,}
-- Spotify Link: {artist['spotify_url']}
-
-Use Google Search to gather verified facts from music magazines, biographies, and trusted media, then cover:
-1. Full name, stage name, birthplace, and short biography
-2. Career journey and breakthrough moments
-3. Publicly reported personal life details (strictly factual, respectful, and sourced from trusted media)
-4. Signature musical style and notable works/achievements
-5. End with the exact Spotify link above.
-
-Rules:
-- No word limit. Provide a thorough, engaging, and accurate profile.
-- Do NOT invent biographical or personal facts.
-- Do NOT use markdown formatting (** or #).
-""".strip()
-
-    text = generate_text(prompt, use_search=True)
-    post_thread_to_bluesky(text, artist["photo_url"], f"Photo of {artist['name']}")
-
-    state["bedah_artis_done"].append(artist["id"])
-    save_state(state)
-
-
-def run_top_chart(state: dict, token: str) -> None:
-    """4. Tangga lagu 1-10 dari Spotify API (1x seminggu, Minggu jam 21.00 WIB)."""
-    chart = fetch_spotify_top_10(token)
-    if not chart:
-        print("[ERROR] Gagal mengambil data tangga lagu dari Spotify API.")
-        return
-
-    today_str = datetime.now(WIB).strftime("%B %d, %Y")
-    chart_lines = "\n".join(
-        [
-            f"{c['rank']}. {c['title']} - {c['artist']} (Spotify Popularity Score: {c['popularity']}/100)"
-            for c in chart
-        ]
-    )
-
-    prompt = f"""
-You are a music curator presenting the Weekly Top 10 Music Chart for {today_str}, based on Spotify popularity data:
-{chart_lines}
-
-Rules:
-- Clearly list all songs from #1 to #10 with their artist names and brief commentary on each track.
-- Highlight the #1 song in detail (including its Spotify link: {chart[0]['spotify_url']}).
-- Mention briefly that rankings reflect Spotify popularity metrics over the past week.
-- No word limit. Make it informative and engaging to read as a thread.
-- Do NOT use markdown formatting (** or #).
-""".strip()
-
-    text = generate_text(prompt, use_search=False)
-    top_cover = chart[0].get("cover_url")
-    post_thread_to_bluesky(
-        text,
-        top_cover,
-        f"Cover art for #1 song: {chart[0]['title']} by {chart[0]['artist']}",
-    )
-
-    state["last_chart_date"] = datetime.now(WIB).strftime("%Y-%m-%d")
-    state["weekly_chart"] = chart
-    save_state(state)
-
-
-def main():
-    parser = argparse.ArgumentParser(description="Music Bluesky Bot (Spotify API)")
-    parser.add_argument(
-        "mode",
-        choices=["new_release", "bedah_lagu", "bedah_artis", "top_chart"],
-        help="Select which bot mode to run",
-    )
-    args = parser.parse_args()
-
-    print(f"[START] bot.py started in mode: {args.mode}")
-    state = load_state()
-    token = get_spotify_token()
-
-    if args.mode == "new_release":
-        run_new_release(state, token)
-    elif args.mode == "bedah_lagu":
-        run_bedah_lagu(state, token)
-    elif args.mode == "bedah_artis":
-        run_bedah_artis(state, token)
-    elif args.mode == "top_chart":
-        run_top_chart(state, token)
-    print(f"[DONE] bot.py finished mode: {args.mode}")
-
-
-if __name__ == "__main__":
-    main()
+name: Music Bluesky Bot
+
+on:
+  schedule:
+    # 1. Rilisan terbaru (cek setiap jam; otomatis berhenti jika sudah 10/hari)
+    - cron: "0 * * * *"
+    # 2. Bedah lagu (setiap hari jam 10.00 WIB = 03.00 UTC)
+    - cron: "0 3 * * *"
+    # 3. Bedah penyanyi (setiap hari jam 16.00 WIB = 09.00 UTC)
+    - cron: "0 9 * * *"
+    # 4. Tangga lagu 1-10 (setiap Minggu jam 21.00 WIB = 14.00 UTC)
+    - cron: "0 14 * * 0"
+
+  workflow_dispatch:
+    inputs:
+      mode:
+        description: "Pilih mode yang ingin dijalankan manual"
+        required: true
+        type: choice
+        options:
+          - new_release
+          - bedah_lagu
+          - bedah_artis
+          - top_chart
+
+permissions:
+  contents: write
+
+jobs:
+  run-bot:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+
+      - name: Install dependencies
+        run: |
+          pip install --upgrade pip
+          pip install requests atproto google-genai
+
+      - name: Determine bot mode
+        id: select_mode
+        run: |
+          if [ "${{ github.event_name }}" = "workflow_dispatch" ]; then
+            echo "mode=${{ github.event.inputs.mode }}" >> "$GITHUB_OUTPUT"
+          elif [ "${{ github.event.schedule }}" = "0 3 * * *" ]; then
+            echo "mode=bedah_lagu" >> "$GITHUB_OUTPUT"
+          elif [ "${{ github.event.schedule }}" = "0 9 * * *" ]; then
+            echo "mode=bedah_artis" >> "$GITHUB_OUTPUT"
+          elif [ "${{ github.event.schedule }}" = "0 14 * * 0" ]; then
+            echo "mode=top_chart" >> "$GITHUB_OUTPUT"
+          else
+            echo "mode=new_release" >> "$GITHUB_OUTPUT"
+          fi
+
+      - name: Run bot.py
+        env:
+          BSKY_HANDLE: ${{ secrets.BSKY_HANDLE }}
+          BSKY_PASSWORD: ${{ secrets.BSKY_PASSWORD }}
+          GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
+          MISTRAL_API_KEY: ${{ secrets.MISTRAL_API_KEY }}
+          SPOTIFY_CLIENT_ID: ${{ secrets.SPOTIFY_CLIENT_ID }}
+          SPOTIFY_CLIENT_SECRET: ${{ secrets.SPOTIFY_CLIENT_SECRET }}
+        run: python -u bot.py "${{ steps.select_mode.outputs.mode }}"
+
+      - name: Commit updated state.json
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          if [ -f data/state.json ]; then
+            git add data/state.json
+            git diff --cached --quiet || (git commit -m "chore: update state.json [skip ci]" && git push)
+          fi
