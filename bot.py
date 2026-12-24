@@ -596,7 +596,11 @@ Rules:
 - Do NOT use markdown formatting (** or #).
 """.strip()
 
-    text = generate_text(prompt, use_search=True)
+    try:
+        text = generate_text(prompt, use_search=True)
+    except Exception as e:
+        print(f"[WARN] Gemini gagal ({e}), beralih ke Groq...")
+        text = generate_text_groq(prompt)
     post_thread_to_bluesky(
         text,
         target["cover_url"],
@@ -636,7 +640,11 @@ Rules:
 - Do NOT use markdown formatting (** or #).
 """.strip()
 
-    text = generate_text(prompt, use_search=True)
+    try:
+        text = generate_text(prompt, use_search=True)
+    except Exception as e:
+        print(f"[WARN] Gemini gagal ({e}), beralih ke Groq...")
+        text = generate_text_groq(prompt)
     post_thread_to_bluesky(text, artist["photo_url"], f"Photo of {artist['name']}")
 
     state["bedah_artis_done"].append(artist["id"])
