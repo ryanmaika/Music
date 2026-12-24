@@ -34,8 +34,7 @@ MAX_RELEASES_PER_RUN = 2
 # Batas aman Spotify Web API Search saat ini
 SPOTIFY_SEARCH_LIMIT = 10
 
-# Model Groq untuk new_release & top_chart
-# Model Groq aktif untuk new_release & top_chart
+# Model Groq aktif untuk new_release, top_chart, dan fallback
 GROQ_MODELS = [
     "openai/gpt-oss-120b",
     "openai/gpt-oss-20b",
@@ -278,7 +277,10 @@ def fetch_random_spotify_artist(state: dict, token: str) -> dict | None:
                     "photo_url": images[0]["url"],
                     "spotify_url": a.get("external_urls", {}).get("spotify", ""),
                 }
-            print(f"[INFO] Semua artis di halaman ini sudah pernah dibedah / tanpa foto (attempt {attempt + 1}).")
+            print(
+                f"[INFO] Semua artis di halaman ini sudah pernah dibedah / tanpa foto "
+                f"(attempt {attempt + 1})."
+            )
         except Exception as e:
             print(f"[WARN] Error search artis acak di Spotify: {e}")
     return None
@@ -357,7 +359,7 @@ def fetch_spotify_top_10(token: str) -> list[dict]:
 
 
 # ==========================================
-# GROQ API (UNTUK new_release & top_chart)
+# GROQ API (UNTUK new_release, top_chart & FALLBACK)
 # ==========================================
 def generate_text_groq(prompt: str) -> str:
     if not GROQ_API_KEY:
@@ -385,6 +387,7 @@ def generate_text_groq(prompt: str) -> str:
         last_err = f"Groq API error {r.status_code} ({model}): {r.text}"
         print(f"[WARN] {last_err}")
     raise RuntimeError(last_err)
+
 
 # ==========================================
 # GOOGLE GEMINI API (UNTUK bedah_lagu & bedah_artis)
@@ -416,6 +419,21 @@ def generate_text(prompt: str, use_search: bool = False) -> str:
                 continue
             time.sleep(2)
     raise RuntimeError(f"All Gemini models failed: {last_err}")
+
+
+# ==========================================
+# HELPER: GIMMICK PEMBUKA & BATAS 900 KATA
+# ==========================================
+def enforce_segment_header_and_limit(text: str, header: str, max_words: int = 900) -> str:
+    """Memastikan gimmick pembuka ada di awal dan total kata maksimal 900 kata."""
+    text = text.strip()
+    if "bedah lagu" not in text[:40].lower() and "bedah artis" not in text[:40].lower():
+        text = f"{header}\n\n{text}"
+
+    words = text.split()
+    if len(words) > max_words:
+        text = " ".join(words[:max_words]).rstrip(".,;:") + "..."
+    return text
 
 
 # ==========================================
@@ -517,7 +535,7 @@ def post_thread_to_bluesky(
 
 
 # ==========================================
-# 4 CORE BOT MODES (NO WORD LIMIT)
+# 4 CORE BOT MODES
 # ==========================================
 def run_new_release(state: dict, token: str) -> None:
     """1. Rilisan lagu terbaru hari ini (Groq API, prioritas US, maks 10/hari)."""
@@ -559,7 +577,7 @@ Write a clean, engaging post about this brand-new music release from Spotify:
 Rules:
 - Always include the artist name, song/album title, release type, and release date clearly.
 - Do NOT invent background stories, producers, or facts not listed above.
-- No word limit, keep the tone natural and welcoming with a few fitting music emojis.
+- Keep the tone natural and welcoming with a few fitting music emojis.
 - Do NOT use markdown formatting (** or #).
 - End with the exact Spotify link above.
 """.strip()
@@ -577,14 +595,14 @@ Rules:
 
 
 def run_bedah_lagu(state: dict, token: str) -> None:
-    """2. Bedah lagu acak dari Spotify API (Gemini + Google Search, 1x sehari jam 10.00 WIB)."""
+    """2. Bedah lagu acak dari Spotify API (maks 900 kata, gimmick pembuka, pakai cover)."""
     target = fetch_random_spotify_track(state, token)
     if not target:
         print("[ERROR] Gagal memilih lagu acak dari Spotify.")
         return
 
     prompt = f"""
-You are a music journalist writing an in-depth Song Breakdown (Bedah Lagu).
+You are a music journalist writing a concise, punchy Song Breakdown.
 Song selected from Spotify:
 - Artist: {target['artist']}
 - Title: {target['title']}
@@ -592,17 +610,13 @@ Song selected from Spotify:
 - Release Date: {target['release_date']}
 - Spotify Link: {target['spotify_url']}
 
-Use Google Search to gather verified facts from music magazines, interviews, and trusted sources, then cover:
-1. Artist name & song title
-2. The full story and meaning behind the song
-3. Songwriting, production credits, and musical style (only if verified)
-4. Reception or interesting trivia (only if verified)
-5. End with the exact Spotify link above.
-
 Rules:
-- No word limit. Provide a rich, detailed, easy-to-read story.
-- Do NOT invent facts; only include verified information from search results.
+- Start the very first line EXACTLY with: 🎧 BEDAH LAGU: {target['title']} — {target['artist']}
+- Maximum 850 words. Keep it short, crisp, and straight to the point (no fluff or filler).
+- Cover briefly: the story/meaning behind the song, verified songwriting/production credits, and musical vibe.
+- Do NOT invent facts; only include verified information.
 - Do NOT use markdown formatting (** or #).
+- End with the exact Spotify link above.
 """.strip()
 
     try:
@@ -610,6 +624,12 @@ Rules:
     except Exception as e:
         print(f"[WARN] Gemini gagal ({e}), beralih ke Groq...")
         text = generate_text_groq(prompt)
+
+    text = enforce_segment_header_and_limit(
+        text,
+        f"🎧 BEDAH LAGU: {target['title']} — {target['artist']}",
+        max_words=900,
+    )
     post_thread_to_bluesky(
         text,
         target["cover_url"],
@@ -621,7 +641,7 @@ Rules:
 
 
 def run_bedah_artis(state: dict, token: str) -> None:
-    """3. Bedah penyanyi acak dari Spotify API (Gemini + Google Search, 1x sehari)."""
+    """3. Bedah penyanyi acak dari Spotify API (maks 900 kata, gimmick pembuka, pakai foto)."""
     artist = fetch_random_spotify_artist(state, token)
     if not artist:
         print("[ERROR] Gagal memilih penyanyi acak dari Spotify.")
@@ -629,24 +649,20 @@ def run_bedah_artis(state: dict, token: str) -> None:
 
     genres_str = ", ".join(artist["genres"]) if artist["genres"] else "Not listed"
     prompt = f"""
-You are a music journalist writing an in-depth Artist Spotlight (Bedah Penyanyi).
+You are a music journalist writing a concise, punchy Artist Spotlight.
 Artist selected from Spotify:
 - Name: {artist['name']}
 - Genres on Spotify: {genres_str}
 - Spotify Followers: {artist['followers']:,}
 - Spotify Link: {artist['spotify_url']}
 
-Use Google Search to gather verified facts from music magazines, biographies, and trusted media, then cover:
-1. Full name, stage name, birthplace, and short biography
-2. Career journey and breakthrough moments
-3. Publicly reported personal life details (strictly factual, respectful, and sourced from trusted media)
-4. Signature musical style and notable works/achievements
-5. End with the exact Spotify link above.
-
 Rules:
-- No word limit. Provide a thorough, engaging, and accurate profile.
+- Start the very first line EXACTLY with: 🎤 BEDAH ARTIS: {artist['name']}
+- Maximum 850 words. Keep it short, crisp, and straight to the point (no fluff or filler).
+- Cover briefly: short bio (origin/full name if known), career breakthrough, signature style/achievements, and publicly known background.
 - Do NOT invent biographical or personal facts.
 - Do NOT use markdown formatting (** or #).
+- End with the exact Spotify link above.
 """.strip()
 
     try:
@@ -654,6 +670,12 @@ Rules:
     except Exception as e:
         print(f"[WARN] Gemini gagal ({e}), beralih ke Groq...")
         text = generate_text_groq(prompt)
+
+    text = enforce_segment_header_and_limit(
+        text,
+        f"🎤 BEDAH ARTIS: {artist['name']}",
+        max_words=900,
+    )
     post_thread_to_bluesky(text, artist["photo_url"], f"Photo of {artist['name']}")
 
     state["bedah_artis_done"].append(artist["id"])
@@ -683,7 +705,6 @@ Rules:
 - Clearly list all songs from #1 to #10 with their artist names and brief commentary on each track.
 - Highlight the #1 song in detail (including its Spotify link: {chart[0]['spotify_url']}).
 - Mention briefly that rankings reflect Spotify popularity metrics over the past week.
-- No word limit. Make it informative and engaging to read as a thread.
 - Do NOT use markdown formatting (** or #).
 """.strip()
 
