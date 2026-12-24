@@ -26,6 +26,12 @@ GROQ_API_KEY = os.environ.get("GROQ_API_KEY", "")
 SPOTIFY_CLIENT_ID = os.environ.get("SPOTIFY_CLIENT_ID", "")
 SPOTIFY_CLIENT_SECRET = os.environ.get("SPOTIFY_CLIENT_SECRET", "")
 
+# Tambahan Env untuk Facebook Page & Threads
+FB_PAGE_ID = os.environ.get("FB_PAGE_ID", "")
+FB_ACCESS_TOKEN = os.environ.get("FB_ACCESS_TOKEN", "")
+THREADS_USER_ID = os.environ.get("THREADS_USER_ID", "")
+THREADS_ACCESS_TOKEN = os.environ.get("THREADS_ACCESS_TOKEN", "")
+
 # Prioritas region & batas rilisan harian
 PRIORITY_MARKET = "US"
 MAX_NEW_RELEASES_PER_DAY = 3
@@ -438,12 +444,17 @@ def enforce_segment_header_and_limit(text: str, header: str, max_words: int = 90
 
 
 # ==========================================
-# PEMECAH THREAD & PUBLISHER BLUESKY
+# HELPER PEMECAH TEKS & PUBLISHER MULTI-PLATFORM
 # ==========================================
-def split_into_chunks(text: str, max_len: int = 290) -> list[str]:
-    """Memecah teks panjang menjadi beberapa post Bluesky tanpa memotong kata."""
+def clean_markdown(text: str) -> str:
     text = re.sub(r"\*\*(.*?)\*\*", r"\1", text)
     text = re.sub(r"^#{1,3}\s*", "", text, flags=re.MULTILINE)
+    return text.strip()
+
+
+def split_into_chunks(text: str, max_len: int = 290) -> list[str]:
+    """Memecah teks panjang menjadi beberapa post tanpa memotong kata."""
+    text = clean_markdown(text)
 
     paragraphs = [p.strip() for p in text.split("\n\n") if p.strip()]
     chunks = []
@@ -490,7 +501,8 @@ def post_thread_to_bluesky(
     image_alt: str = "Music artwork",
 ) -> None:
     if not BSKY_HANDLE or not BSKY_PASSWORD:
-        raise ValueError("BSKY_HANDLE atau BSKY_PASSWORD kosong atau belum di-set.")
+        print("[WARN] BSKY_HANDLE atau BSKY_PASSWORD kosong. Skip Bluesky.")
+        return
     print(f"[INFO] Login ke Bluesky sebagai {BSKY_HANDLE}...")
     client = Client()
     client.login(BSKY_HANDLE, BSKY_PASSWORD)
@@ -531,12 +543,135 @@ def post_thread_to_bluesky(
         if idx == 0:
             root_ref = ref
         parent_ref = ref
-        print(f"[OK] Berhasil posting bagian {idx + 1}/{len(chunks)}")
+        print(f"[OK] [Bluesky] Berhasil posting bagian {idx + 1}/{len(chunks)}")
         time.sleep(0.5)
 
 
+def post_to_facebook(text: str, image_url: str | None = None) -> None:
+    """Posting ke Facebook Page (1 post utuh karena FB mendukung caption panjang)."""
+    if not FB_PAGE_ID or not FB_ACCESS_TOKEN:
+        print("[WARN] FB_PAGE_ID atau FB_ACCESS_TOKEN belum di-set. Skip Facebook Page.")
+        return
+
+    message = clean_markdown(text)
+    if not message:
+        return
+
+    try:
+        if image_url:
+            url = f"https://graph.facebook.com/v21.0/{FB_PAGE_ID}/photos"
+            payload = {
+                "url": image_url,
+                "caption": message,
+                "access_token": FB_ACCESS_TOKEN,
+            }
+        else:
+            url = f"https://graph.facebook.com/v21.0/{FB_PAGE_ID}/feed"
+            payload = {
+                "message": message,
+                "access_token": FB_ACCESS_TOKEN,
+            }
+
+        res = requests.post(url, data=payload, timeout=30)
+        data = res.json()
+        if res.ok and "id" in data:
+            print(f"[OK] [Facebook] Berhasil posting! ID: {data['id']}")
+        else:
+            print(f"[WARN] [Facebook] Gagal posting: {data}")
+    except Exception as e:
+        print(f"[WARN] [Facebook] Error saat posting: {e}")
+
+
+def post_to_threads(text: str, image_url: str | None = None) -> None:
+    """Posting ke Threads (otomatis dibuat thread jika teks > 485 karakter)."""
+    if not THREADS_USER_ID or not THREADS_ACCESS_TOKEN:
+        print("[WARN] THREADS_USER_ID atau THREADS_ACCESS_TOKEN belum di-set. Skip Threads.")
+        return
+
+    chunks = split_into_chunks(text, max_len=485)
+    if not chunks:
+        return
+
+    base_url = f"https://graph.threads.net/v1.0/{THREADS_USER_ID}"
+    previous_id = None
+
+    for idx, chunk in enumerate(chunks):
+        try:
+            container_payload = {
+                "text": chunk,
+                "access_token": THREADS_ACCESS_TOKEN,
+            }
+            if idx == 0 and image_url:
+                container_payload["media_type"] = "IMAGE"
+                container_payload["image_url"] = image_url
+            else:
+                container_payload["media_type"] = "TEXT"
+
+            if previous_id:
+                container_payload["reply_to_id"] = previous_id
+
+            res_create = requests.post(
+                f"{base_url}/threads", data=container_payload, timeout=30
+            )
+            data_create = res_create.json()
+            if "id" not in data_create:
+                print(
+                    f"[WARN] [Threads] Gagal buat container bagian {idx + 1}: {data_create}"
+                )
+                break
+
+            creation_id = data_create["id"]
+            # Beri jeda agar server Meta selesai memproses container/gambar
+            time.sleep(5)
+
+            res_pub = requests.post(
+                f"{base_url}/threads_publish",
+                data={
+                    "creation_id": creation_id,
+                    "access_token": THREADS_ACCESS_TOKEN,
+                },
+                timeout=30,
+            )
+            data_pub = res_pub.json()
+            if "id" in data_pub:
+                previous_id = data_pub["id"]
+                print(
+                    f"[OK] [Threads] Berhasil posting bagian {idx + 1}/{len(chunks)}! ID: {previous_id}"
+                )
+            else:
+                print(
+                    f"[WARN] [Threads] Gagal publish bagian {idx + 1}: {data_pub}"
+                )
+                break
+
+            if idx < len(chunks) - 1:
+                time.sleep(3)
+        except Exception as e:
+            print(f"[WARN] [Threads] Error saat posting bagian {idx + 1}: {e}")
+            break
+
+
+def publish_to_all_platforms(
+    text: str,
+    image_url: str | None = None,
+    image_alt: str = "Music artwork",
+) -> None:
+    """Satu pintu untuk posting ke Bluesky, Facebook Page, dan Threads."""
+    # 1. Bluesky
+    try:
+        post_thread_to_bluesky(text, image_url, image_alt)
+    except Exception as e:
+        print(f"[WARN] [Bluesky] Error: {e}")
+
+    # 2. Facebook Page
+    post_to_facebook(text, image_url)
+
+    # 3. Threads
+    post_to_threads(text, image_url)
+
+
 # ==========================================
-# 4 MODE UTAMA BOT (OUTPUT BLUESKY: ENGLISH)
+# 4 MODE UTAMA BOT (OUTPUT: ENGLISH)
 # ==========================================
 def run_new_release(state: dict, token: str) -> None:
     """1. Rilisan lagu terbaru hari ini (Groq API, prioritas US, maks 3/hari)."""
@@ -586,7 +721,7 @@ Rules:
 """.strip()
 
         text = generate_text_groq(prompt)
-        post_thread_to_bluesky(
+        publish_to_all_platforms(
             text,
             rel["cover_url"],
             f"Cover art for {rel['title']} by {rel['artist']}",
@@ -634,7 +769,7 @@ Rules:
         f"🎧 SONG BREAKDOWN: {target['title']} — {target['artist']}",
         max_words=900,
     )
-    post_thread_to_bluesky(
+    publish_to_all_platforms(
         text,
         target["cover_url"],
         f"Cover art for {target['title']} by {target['artist']}",
@@ -681,7 +816,7 @@ Rules:
         f"🎤 ARTIST SPOTLIGHT: {artist['name']}",
         max_words=900,
     )
-    post_thread_to_bluesky(text, artist["photo_url"], f"Photo of {artist['name']}")
+    publish_to_all_platforms(text, artist["photo_url"], f"Photo of {artist['name']}")
 
     state["bedah_artis_done"].append(artist["id"])
     save_state(state)
@@ -717,7 +852,7 @@ Rules:
 
     text = generate_text_groq(prompt)
     top_cover = chart[0].get("cover_url")
-    post_thread_to_bluesky(
+    publish_to_all_platforms(
         text,
         top_cover,
         f"Cover art for #1 song: {chart[0]['title']} by {chart[0]['artist']}",
@@ -729,7 +864,9 @@ Rules:
 
 
 def main():
-    parser = argparse.ArgumentParser(description="Music Bluesky Bot (Spotify + Groq + Gemini)")
+    parser = argparse.ArgumentParser(
+        description="Music Bot (Bluesky + Facebook Page + Threads)"
+    )
     parser.add_argument(
         "mode",
         choices=["new_release", "bedah_lagu", "bedah_artis", "top_chart"],
