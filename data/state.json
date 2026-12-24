@@ -1,5 +1,5 @@
 {
-  "last_chart_date": "2026-12-22",
+  "last_chart_date": "2026-12-24",
   "daily_chart": [
     {
       "rank": 1,
@@ -100,5 +100,106 @@
   "bedah_artis_done": [],
   "daily_release_date": "2026-12-24",
   "daily_release_count": 2,
-  "weekly_chart": []
+  "weekly_chart": [
+    {
+      "id": "2sFepQNyl1WjpROruP8bJ0",
+      "title": "Housewife",
+      "artist": "Tate McRae",
+      "album": "Housewife",
+      "popularity": 0,
+      "cover_url": "https://i.scdn.co/image/ab67616d0000b273f2d3185e46b03c243f60ce53",
+      "spotify_url": "https://open.spotify.com/track/2sFepQNyl1WjpROruP8bJ0",
+      "rank": 1
+    },
+    {
+      "id": "3fF0696fsyJP7zXqhQ7GLC",
+      "title": "Atmospheric White Noise",
+      "artist": "Abstract Time",
+      "album": "Atmospheric White Noise",
+      "popularity": 0,
+      "cover_url": "https://i.scdn.co/image/ab67616d0000b2733dbc5461983d7e23f20b8f53",
+      "spotify_url": "https://open.spotify.com/track/3fF0696fsyJP7zXqhQ7GLC",
+      "rank": 2
+    },
+    {
+      "id": "70cHKK8bHAfJrOGVnfRG9J",
+      "title": "Nicole Kidman",
+      "artist": "ADÉLA",
+      "album": "PRIMA",
+      "popularity": 0,
+      "cover_url": "https://i.scdn.co/image/ab67616d0000b273ac9d5d5263e9f03802d6864c",
+      "spotify_url": "https://open.spotify.com/track/70cHKK8bHAfJrOGVnfRG9J",
+      "rank": 3
+    },
+    {
+      "id": "3lIHa4fUwNKOCSS5k3Za0i",
+      "title": "nothing",
+      "artist": "Steve Lacy",
+      "album": "Oh yeah?",
+      "popularity": 0,
+      "cover_url": "https://i.scdn.co/image/ab67616d0000b2734ea9ba86cd9506a004bab042",
+      "spotify_url": "https://open.spotify.com/track/3lIHa4fUwNKOCSS5k3Za0i",
+      "rank": 4
+    },
+    {
+      "id": "55pBIZO1cqoldeqpp5WR7H",
+      "title": "the cure",
+      "artist": "Olivia Rodrigo",
+      "album": "you seem pretty sad for a girl so in love",
+      "popularity": 0,
+      "cover_url": "https://i.scdn.co/image/ab67616d0000b2735cf234eeb7a2edf44bf64a46",
+      "spotify_url": "https://open.spotify.com/track/55pBIZO1cqoldeqpp5WR7H",
+      "rank": 5
+    },
+    {
+      "id": "3h5T5JypYU7huFiVYhv1dr",
+      "title": "BbY WOW",
+      "artist": "KAROL G",
+      "album": "NO ME ARREPIENTO DE SENTIR TANTO",
+      "popularity": 0,
+      "cover_url": "https://i.scdn.co/image/ab67616d0000b27321deb742375f88edfb2e7368",
+      "spotify_url": "https://open.spotify.com/track/3h5T5JypYU7huFiVYhv1dr",
+      "rank": 6
+    },
+    {
+      "id": "4HCOHRCSQelz2GPX8iTamO",
+      "title": "Flower In A Hurricane (feat. Tame Impala, SZA, King Gizzard & the Lizard Wizard) [From GTAVI: Original Score]",
+      "artist": "Justice",
+      "album": "Flower In A Hurricane (feat. Tame Impala, SZA, King Gizzard & the Lizard Wizard) [From GTAVI: Original Score]",
+      "popularity": 0,
+      "cover_url": "https://i.scdn.co/image/ab67616d0000b2734c4af9f49f2c276dca687ced",
+      "spotify_url": "https://open.spotify.com/track/4HCOHRCSQelz2GPX8iTamO",
+      "rank": 7
+    },
+    {
+      "id": "4UjYZS6Jbt3lee27qmiNOu",
+      "title": "take me home (4 christmas)",
+      "artist": "Olivia Rodrigo",
+      "album": "take me home (4 christmas)",
+      "popularity": 0,
+      "cover_url": "https://i.scdn.co/image/ab67616d0000b273046e076b1fba2bac0770f65f",
+      "spotify_url": "https://open.spotify.com/track/4UjYZS6Jbt3lee27qmiNOu",
+      "rank": 8
+    },
+    {
+      "id": "7scFxt9VhL4FJwuPSfRlfN",
+      "title": "Choosin' Texas",
+      "artist": "Ella Langley",
+      "album": "Dandelion",
+      "popularity": 0,
+      "cover_url": "https://i.scdn.co/image/ab67616d0000b2738606848da949bbaddf447d87",
+      "spotify_url": "https://open.spotify.com/track/7scFxt9VhL4FJwuPSfRlfN",
+      "rank": 9
+    },
+    {
+      "id": "0KZi2EIPlUGzm75Mcp9MGo",
+      "title": "VOGUE (feat. Tame Impala & FKA Twigs)",
+      "artist": "Don Toliver",
+      "album": "NITROUS",
+      "popularity": 0,
+      "cover_url": "https://i.scdn.co/image/ab67616d0000b2737daa0908e25a26eb577f6f26",
+      "spotify_url": "https://open.spotify.com/track/0KZi2EIPlUGzm75Mcp9MGo",
+      "rank": 10
+    }
+  ]
 }
