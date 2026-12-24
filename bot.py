@@ -350,29 +350,32 @@ def fetch_spotify_top_10(token: str) -> list[dict]:
 # ==========================================
 # GROQ API (UNTUK new_release & top_chart)
 # ==========================================
-def generate_text_groq(prompt: str, model: str = GROQ_MODEL) -> str:
+def generate_text_groq(prompt: str) -> str:
     if not GROQ_API_KEY:
         raise ValueError("GROQ_API_KEY is empty or missing.")
-    print(f"[INFO] Calling Groq model: {model}...")
-    r = requests.post(
-        "https://api.groq.com/openai/v1/chat/completions",
-        headers={
-            "Authorization": f"Bearer {GROQ_API_KEY}",
-            "Content-Type": "application/json",
-        },
-        json={
-            "model": model,
-            "messages": [{"role": "user", "content": prompt}],
-            "temperature": 0.7,
-        },
-        timeout=30,
-    )
-    if not r.ok:
-        raise RuntimeError(f"Groq API error {r.status_code}: {r.text}")
-    text = r.json()["choices"][0]["message"]["content"]
-    print(f"[OK] Groq responded ({len(text)} chars).")
-    return text.strip()
-
+    last_err = None
+    for model in GROQ_MODELS:
+        print(f"[INFO] Calling Groq model: {model}...")
+        r = requests.post(
+            "https://api.groq.com/openai/v1/chat/completions",
+            headers={
+                "Authorization": f"Bearer {GROQ_API_KEY}",
+                "Content-Type": "application/json",
+            },
+            json={
+                "model": model,
+                "messages": [{"role": "user", "content": prompt}],
+                "temperature": 0.7,
+            },
+            timeout=30,
+        )
+        if r.ok:
+            text = r.json()["choices"][0]["message"]["content"]
+            print(f"[OK] Groq ({model}) responded ({len(text)} chars).")
+            return text.strip()
+        last_err = f"Groq API error {r.status_code} ({model}): {r.text}"
+        print(f"[WARN] {last_err}")
+    raise RuntimeError(last_err)
 
 # ==========================================
 # GOOGLE GEMINI API (UNTUK bedah_lagu & bedah_artis)
