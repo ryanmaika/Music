@@ -14,7 +14,7 @@ from google import genai
 from google.genai import types
 
 # ==========================================
-# CONFIGURATION & ENV
+# KONFIGURASI & ENV
 # ==========================================
 WIB = timezone(timedelta(hours=7))
 STATE_FILE = Path("data/state.json")
@@ -29,7 +29,7 @@ SPOTIFY_CLIENT_SECRET = os.environ.get("SPOTIFY_CLIENT_SECRET", "")
 # Prioritas region & batas rilisan harian
 PRIORITY_MARKET = "US"
 MAX_NEW_RELEASES_PER_DAY = 3
-MAX_RELEASES_PER_RUN = 2
+MAX_RELEASES_PER_RUN = 1
 
 # Batas aman Spotify Web API Search saat ini
 SPOTIFY_SEARCH_LIMIT = 10
@@ -41,7 +41,7 @@ GROQ_MODELS = [
     "qwen/qwen3.8-27b",
 ]
 
-# Gemini fallback model chain untuk bedah_lagu & bedah_artis (dengan Google Search)
+# Rantai model Gemini untuk bedah_lagu & bedah_artis (dengan Google Search)
 GEMINI_MODELS = [
     "gemini-3.5-flash-lite",
     "gemini-3.8-flash",
@@ -56,7 +56,7 @@ DISCOVERY_SEEDS = [
 
 
 # ==========================================
-# STATE MANAGEMENT (ANTI-DUPLICATE & LIMIT)
+# MANAJEMEN STATE (ANTI-DUPLIKAT & LIMIT)
 # ==========================================
 def load_state() -> dict:
     if not STATE_FILE.exists():
@@ -88,7 +88,7 @@ def save_state(state: dict) -> None:
 
 
 # ==========================================
-# SPOTIFY API HELPERS
+# HELPER SPOTIFY API
 # ==========================================
 def get_spotify_token() -> str:
     if not SPOTIFY_CLIENT_ID or not SPOTIFY_CLIENT_SECRET:
@@ -102,7 +102,7 @@ def get_spotify_token() -> str:
         timeout=10,
     )
     r.raise_for_status()
-    print("[OK] Spotify token fetched.")
+    print("[OK] Token Spotify berhasil diambil.")
     return r.json()["access_token"]
 
 
@@ -229,7 +229,7 @@ def fetch_random_spotify_track(state: dict, token: str) -> dict | None:
 
 
 def fetch_random_spotify_artist(state: dict, token: str) -> dict | None:
-    """Memilih satu penyanyi secara bebas dari Spotify API yang belum pernah dibedah."""
+    """Memilih satu penyanyi secara bebas dari Spotify API yang punya foto dan belum pernah dibedah."""
     done = set(state.get("bedah_artis_done", []))
     headers = {"Authorization": f"Bearer {token}"}
 
@@ -279,7 +279,7 @@ def fetch_random_spotify_artist(state: dict, token: str) -> dict | None:
                 }
             print(
                 f"[INFO] Semua artis di halaman ini sudah pernah dibedah / tanpa foto "
-                f"(attempt {attempt + 1})."
+                f"(percobaan {attempt + 1})."
             )
         except Exception as e:
             print(f"[WARN] Error search artis acak di Spotify: {e}")
@@ -363,10 +363,10 @@ def fetch_spotify_top_10(token: str) -> list[dict]:
 # ==========================================
 def generate_text_groq(prompt: str) -> str:
     if not GROQ_API_KEY:
-        raise ValueError("GROQ_API_KEY is empty or missing.")
+        raise ValueError("GROQ_API_KEY kosong atau belum di-set.")
     last_err = None
     for model in GROQ_MODELS:
-        print(f"[INFO] Calling Groq model: {model}...")
+        print(f"[INFO] Memanggil model Groq: {model}...")
         r = requests.post(
             "https://api.groq.com/openai/v1/chat/completions",
             headers={
@@ -382,9 +382,9 @@ def generate_text_groq(prompt: str) -> str:
         )
         if r.ok:
             text = r.json()["choices"][0]["message"]["content"]
-            print(f"[OK] Groq ({model}) responded ({len(text)} chars).")
+            print(f"[OK] Groq ({model}) merespons ({len(text)} karakter).")
             return text.strip()
-        last_err = f"Groq API error {r.status_code} ({model}): {r.text}"
+        last_err = f"Error Groq API {r.status_code} ({model}): {r.text}"
         print(f"[WARN] {last_err}")
     raise RuntimeError(last_err)
 
@@ -394,7 +394,7 @@ def generate_text_groq(prompt: str) -> str:
 # ==========================================
 def generate_text(prompt: str, use_search: bool = False) -> str:
     if not GEMINI_API_KEY:
-        raise ValueError("GEMINI_API_KEY is empty or missing.")
+        raise ValueError("GEMINI_API_KEY kosong atau belum di-set.")
     client = genai.Client(api_key=GEMINI_API_KEY)
     config_kwargs = {"temperature": 0.7}
     if use_search:
@@ -403,31 +403,32 @@ def generate_text(prompt: str, use_search: bool = False) -> str:
     last_err = None
     for model_name in GEMINI_MODELS:
         try:
-            print(f"[INFO] Calling Gemini model: {model_name}...")
+            print(f"[INFO] Memanggil model Gemini: {model_name}...")
             resp = client.models.generate_content(
                 model=model_name,
                 contents=prompt,
                 config=types.GenerateContentConfig(**config_kwargs),
             )
             if resp and resp.text:
-                print(f"[OK] Gemini responded ({len(resp.text)} chars).")
+                print(f"[OK] Gemini merespons ({len(resp.text)} karakter).")
                 return resp.text.strip()
         except Exception as e:
             last_err = e
-            print(f"[WARN] {model_name} failed: {e}")
+            print(f"[WARN] {model_name} gagal: {e}")
             if "429" in str(e) or "RESOURCE_EXHAUSTED" in str(e):
                 continue
             time.sleep(2)
-    raise RuntimeError(f"All Gemini models failed: {last_err}")
+    raise RuntimeError(f"Semua model Gemini gagal: {last_err}")
 
 
 # ==========================================
 # HELPER: GIMMICK PEMBUKA & BATAS 900 KATA
 # ==========================================
 def enforce_segment_header_and_limit(text: str, header: str, max_words: int = 900) -> str:
-    """Memastikan gimmick pembuka ada di awal dan total kata maksimal 900 kata."""
+    """Memastikan gimmick pembuka bahasa Inggris ada di awal dan total kata maksimal 900."""
     text = text.strip()
-    if "bedah lagu" not in text[:40].lower() and "bedah artis" not in text[:40].lower():
+    first_part = text[:45].lower()
+    if "song breakdown" not in first_part and "artist spotlight" not in first_part:
         text = f"{header}\n\n{text}"
 
     words = text.split()
@@ -437,10 +438,10 @@ def enforce_segment_header_and_limit(text: str, header: str, max_words: int = 90
 
 
 # ==========================================
-# BLUESKY THREAD SPLITTER & PUBLISHER
+# PEMECAH THREAD & PUBLISHER BLUESKY
 # ==========================================
 def split_into_chunks(text: str, max_len: int = 290) -> list[str]:
-    """Memecah teks panjang menjadi banyak post Bluesky tanpa memotong kata."""
+    """Memecah teks panjang menjadi beberapa post Bluesky tanpa memotong kata."""
     text = re.sub(r"\*\*(.*?)\*\*", r"\1", text)
     text = re.sub(r"^#{1,3}\s*", "", text, flags=re.MULTILINE)
 
@@ -475,11 +476,11 @@ def download_image_bytes(url: str | None) -> bytes | None:
         r = requests.get(url, timeout=10)
         r.raise_for_status()
         if len(r.content) > 950_000:
-            print("[WARN] Image size > 950KB, skipping image embed.")
+            print("[WARN] Ukuran gambar > 950KB, skip embed gambar.")
             return None
         return r.content
     except Exception as e:
-        print(f"[WARN] Failed to download image: {e}")
+        print(f"[WARN] Gagal mengunduh gambar: {e}")
         return None
 
 
@@ -489,15 +490,15 @@ def post_thread_to_bluesky(
     image_alt: str = "Music artwork",
 ) -> None:
     if not BSKY_HANDLE or not BSKY_PASSWORD:
-        raise ValueError("BSKY_HANDLE or BSKY_PASSWORD is empty or missing.")
-    print(f"[INFO] Logging into Bluesky as {BSKY_HANDLE}...")
+        raise ValueError("BSKY_HANDLE atau BSKY_PASSWORD kosong atau belum di-set.")
+    print(f"[INFO] Login ke Bluesky sebagai {BSKY_HANDLE}...")
     client = Client()
     client.login(BSKY_HANDLE, BSKY_PASSWORD)
-    print("[OK] Bluesky login successful.")
+    print("[OK] Login Bluesky berhasil.")
 
     chunks = split_into_chunks(text, max_len=290)
     if not chunks:
-        raise ValueError("Generated post text is empty.")
+        raise ValueError("Teks postingan kosong.")
 
     embed = None
     img_bytes = download_image_bytes(image_url)
@@ -530,15 +531,15 @@ def post_thread_to_bluesky(
         if idx == 0:
             root_ref = ref
         parent_ref = ref
-        print(f"[OK] Posted chunk {idx + 1}/{len(chunks)}")
+        print(f"[OK] Berhasil posting bagian {idx + 1}/{len(chunks)}")
         time.sleep(0.5)
 
 
 # ==========================================
-# 4 CORE BOT MODES
+# 4 MODE UTAMA BOT (OUTPUT BLUESKY: ENGLISH)
 # ==========================================
 def run_new_release(state: dict, token: str) -> None:
-    """1. Rilisan lagu terbaru hari ini (Groq API, prioritas US, maks 10/hari)."""
+    """1. Rilisan lagu terbaru hari ini (Groq API, prioritas US, maks 3/hari)."""
     today_str = datetime.now(WIB).strftime("%Y-%m-%d")
     if state.get("daily_release_date") != today_str:
         state["daily_release_date"] = today_str
@@ -566,8 +567,8 @@ def run_new_release(state: dict, token: str) -> None:
 
     for rel in releases:
         prompt = f"""
-You are a music curator on social media.
-Write a clean, engaging post about this brand-new music release from Spotify:
+You are a friendly music curator on social media.
+Write a clean, easy-to-read post in simple English about this brand-new release from Spotify:
 - Artist: {rel['artist']}
 - Title: {rel['title']}
 - Type: {rel['album_type']} ({rel['total_tracks']} track(s))
@@ -575,9 +576,11 @@ Write a clean, engaging post about this brand-new music release from Spotify:
 - Spotify Link: {rel['spotify_url']}
 
 Rules:
+- Start the very first line with: 🆕 NEW RELEASE: {rel['title']} — {rel['artist']}
 - Always include the artist name, song/album title, release type, and release date clearly.
+- Write in simple, natural, easy-to-understand English.
 - Do NOT invent background stories, producers, or facts not listed above.
-- Keep the tone natural and welcoming with a few fitting music emojis.
+- Use a few fitting music emojis.
 - Do NOT use markdown formatting (** or #).
 - End with the exact Spotify link above.
 """.strip()
@@ -595,14 +598,14 @@ Rules:
 
 
 def run_bedah_lagu(state: dict, token: str) -> None:
-    """2. Bedah lagu acak dari Spotify API (maks 900 kata, gimmick pembuka, pakai cover)."""
+    """2. Bedah lagu acak dari Spotify (output English, maks 900 kata, pakai cover)."""
     target = fetch_random_spotify_track(state, token)
     if not target:
         print("[ERROR] Gagal memilih lagu acak dari Spotify.")
         return
 
     prompt = f"""
-You are a music journalist writing a concise, punchy Song Breakdown.
+You are a music writer creating a short, easy-to-read Song Breakdown.
 Song selected from Spotify:
 - Artist: {target['artist']}
 - Title: {target['title']}
@@ -611,10 +614,11 @@ Song selected from Spotify:
 - Spotify Link: {target['spotify_url']}
 
 Rules:
-- Start the very first line EXACTLY with: 🎧 BEDAH LAGU: {target['title']} — {target['artist']}
-- Maximum 850 words. Keep it short, crisp, and straight to the point (no fluff or filler).
-- Cover briefly: the story/meaning behind the song, verified songwriting/production credits, and musical vibe.
-- Do NOT invent facts; only include verified information.
+- Start the very first line EXACTLY with: 🎧 SONG BREAKDOWN: {target['title']} — {target['artist']}
+- Write in simple, natural, easy-to-understand English (avoid complex words or jargon).
+- Maximum 850 words. Keep it short, clear, and straight to the point.
+- Cover briefly: the story/meaning behind the song, verified songwriting/production credits, and the vibe of the music.
+- Do NOT make up facts; only include verified information.
 - Do NOT use markdown formatting (** or #).
 - End with the exact Spotify link above.
 """.strip()
@@ -627,7 +631,7 @@ Rules:
 
     text = enforce_segment_header_and_limit(
         text,
-        f"🎧 BEDAH LAGU: {target['title']} — {target['artist']}",
+        f"🎧 SONG BREAKDOWN: {target['title']} — {target['artist']}",
         max_words=900,
     )
     post_thread_to_bluesky(
@@ -641,7 +645,7 @@ Rules:
 
 
 def run_bedah_artis(state: dict, token: str) -> None:
-    """3. Bedah penyanyi acak dari Spotify API (maks 900 kata, gimmick pembuka, pakai foto)."""
+    """3. Bedah penyanyi acak dari Spotify (output English, maks 900 kata, pakai foto)."""
     artist = fetch_random_spotify_artist(state, token)
     if not artist:
         print("[ERROR] Gagal memilih penyanyi acak dari Spotify.")
@@ -649,7 +653,7 @@ def run_bedah_artis(state: dict, token: str) -> None:
 
     genres_str = ", ".join(artist["genres"]) if artist["genres"] else "Not listed"
     prompt = f"""
-You are a music journalist writing a concise, punchy Artist Spotlight.
+You are a music writer creating a short, easy-to-read Artist Spotlight.
 Artist selected from Spotify:
 - Name: {artist['name']}
 - Genres on Spotify: {genres_str}
@@ -657,10 +661,11 @@ Artist selected from Spotify:
 - Spotify Link: {artist['spotify_url']}
 
 Rules:
-- Start the very first line EXACTLY with: 🎤 BEDAH ARTIS: {artist['name']}
-- Maximum 850 words. Keep it short, crisp, and straight to the point (no fluff or filler).
-- Cover briefly: short bio (origin/full name if known), career breakthrough, signature style/achievements, and publicly known background.
-- Do NOT invent biographical or personal facts.
+- Start the very first line EXACTLY with: 🎤 ARTIST SPOTLIGHT: {artist['name']}
+- Write in simple, natural, easy-to-understand English (avoid complex words or jargon).
+- Maximum 850 words. Keep it short, clear, and straight to the point.
+- Cover briefly: short bio (hometown/full name if known), career breakthrough, signature style/achievements, and publicly known background.
+- Do NOT make up biographical or personal facts.
 - Do NOT use markdown formatting (** or #).
 - End with the exact Spotify link above.
 """.strip()
@@ -673,7 +678,7 @@ Rules:
 
     text = enforce_segment_header_and_limit(
         text,
-        f"🎤 BEDAH ARTIS: {artist['name']}",
+        f"🎤 ARTIST SPOTLIGHT: {artist['name']}",
         max_words=900,
     )
     post_thread_to_bluesky(text, artist["photo_url"], f"Photo of {artist['name']}")
@@ -683,7 +688,7 @@ Rules:
 
 
 def run_top_chart(state: dict, token: str) -> None:
-    """4. Tangga lagu 1-10 dari Spotify API (Groq API, Minggu jam 21.00 WIB)."""
+    """4. Tangga lagu 1-10 dari Spotify API (output English, Minggu jam 21.00 WIB)."""
     chart = fetch_spotify_top_10(token)
     if not chart:
         print("[ERROR] Gagal mengambil data tangga lagu dari Spotify API.")
@@ -698,11 +703,13 @@ def run_top_chart(state: dict, token: str) -> None:
     )
 
     prompt = f"""
-You are a music curator presenting the Weekly Top 10 Music Chart for {today_str}, based on Spotify popularity data:
+You are a friendly music curator presenting the Weekly Top 10 Music Chart for {today_str}, based on Spotify popularity data:
 {chart_lines}
 
 Rules:
-- Clearly list all songs from #1 to #10 with their artist names and brief commentary on each track.
+- Start the very first line with: 🔥 WEEKLY TOP 10 CHART ({today_str})
+- Write in simple, natural, easy-to-understand English.
+- Clearly list all songs from #1 to #10 with their artist names and brief, fun commentary.
 - Highlight the #1 song in detail (including its Spotify link: {chart[0]['spotify_url']}).
 - Mention briefly that rankings reflect Spotify popularity metrics over the past week.
 - Do NOT use markdown formatting (** or #).
@@ -726,11 +733,11 @@ def main():
     parser.add_argument(
         "mode",
         choices=["new_release", "bedah_lagu", "bedah_artis", "top_chart"],
-        help="Select which bot mode to run",
+        help="Pilih mode bot yang ingin dijalankan",
     )
     args = parser.parse_args()
 
-    print(f"[START] bot.py started in mode: {args.mode}")
+    print(f"[START] bot.py dimulai dalam mode: {args.mode}")
     state = load_state()
     token = get_spotify_token()
 
@@ -742,7 +749,7 @@ def main():
         run_bedah_artis(state, token)
     elif args.mode == "top_chart":
         run_top_chart(state, token)
-    print(f"[DONE] bot.py finished mode: {args.mode}")
+    print(f"[DONE] bot.py selesai menjalankan mode: {args.mode}")
 
 
 if __name__ == "__main__":
