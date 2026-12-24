@@ -35,7 +35,12 @@ MAX_RELEASES_PER_RUN = 2
 SPOTIFY_SEARCH_LIMIT = 10
 
 # Model Groq untuk new_release & top_chart
-GROQ_MODEL = "llama-3.3-70b-versatile"
+# Model Groq aktif untuk new_release & top_chart
+GROQ_MODELS = [
+    "openai/gpt-oss-120b",
+    "openai/gpt-oss-20b",
+    "qwen/qwen3.8-27b",
+]
 
 # Gemini fallback model chain untuk bedah_lagu & bedah_artis (dengan Google Search)
 GEMINI_MODELS = [
