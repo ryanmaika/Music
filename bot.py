@@ -50,6 +50,8 @@ GROQ_MODELS = [
 # Rantai model Gemini untuk bedah_lagu & bedah_artis (dengan Google Search)
 GEMINI_MODELS = [
     "gemini-3.5-flash-lite",
+    "gemini-2.5-flash-lite",
+    "gemini-2.5-flash",
     "gemini-3.8-flash",
 ]
 
@@ -408,23 +410,33 @@ def generate_text(prompt: str, use_search: bool = False) -> str:
 
     last_err = None
     for model_name in GEMINI_MODELS:
-        try:
-            print(f"[INFO] Memanggil model Gemini: {model_name}...")
-            resp = client.models.generate_content(
-                model=model_name,
-                contents=prompt,
-                config=types.GenerateContentConfig(**config_kwargs),
-            )
-            if resp and resp.text:
-                print(f"[OK] Gemini merespons ({len(resp.text)} karakter).")
-                return resp.text.strip()
-        except Exception as e:
-            last_err = e
-            print(f"[WARN] {model_name} gagal: {e}")
-            if "429" in str(e) or "RESOURCE_EXHAUSTED" in str(e):
-                continue
-            time.sleep(2)
-    raise RuntimeError(f"Semua model Gemini gagal: {last_err}")
+        for attempt in range(2):
+            try:
+                print(
+                    f"[INFO] Memanggil model Gemini: {model_name} (percobaan {attempt + 1})..."
+                )
+                resp = client.models.generate_content(
+                    model=model_name,
+                    contents=prompt,
+                    config=types.GenerateContentConfig(**config_kwargs),
+                )
+                if resp and resp.text:
+                    print(
+                        f"[OK] Gemini ({model_name}) merespons ({len(resp.text)} karakter)."
+                    )
+                    return resp.text.strip()
+            except Exception as e:
+                last_err = e
+                err_str = str(e)
+                if "429" in err_str or "RESOURCE_EXHAUSTED" in err_str:
+                    print(
+                        f"[WARN] {model_name} kena 429 (percobaan {attempt + 1}), tunggu 20 detik..."
+                    )
+                    time.sleep(20)
+                else:
+                    print(f"[WARN] {model_name} gagal: {err_str}")
+                    break  # Bukan error 429, langsung pindah ke model berikutnya
+    raise RuntimeError(f"Semua model Gemini gagal/limit habis: {last_err}")
 
 
 # ==========================================
