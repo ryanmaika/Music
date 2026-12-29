@@ -552,27 +552,29 @@ def generate_text_groq(prompt: str) -> str:
     last_err = None
     for model in GROQ_MODELS:
         print(f"[INFO] Memanggil model Groq: {model}...")
-        r = requests.post(
-            "https://api.groq.com/openai/v1/chat/completions",
-            headers={
-                "Authorization": f"Bearer {GROQ_API_KEY}",
-                "Content-Type": "application/json",
-            },
-            json={
-                "model": model,
-                "messages": [{"role": "user", "content": prompt}],
-                "temperature": 0.7,
-            },
-            timeout=30,
-        )
-        if r.ok:
-            text = r.json()["choices"][0]["message"]["content"]
-            print(f"[OK] Groq ({model}) merespons ({len(text)} karakter).")
-            return text.strip()
-        last_err = f"Error Groq API {r.status_code} ({model}): {r.text}"
+        try:
+            r = requests.post(
+                "https://api.groq.com/openai/v1/chat/completions",
+                headers={
+                    "Authorization": f"Bearer {GROQ_API_KEY}",
+                    "Content-Type": "application/json",
+                },
+                json={
+                    "model": model,
+                    "messages": [{"role": "user", "content": prompt}],
+                    "temperature": 0.7,
+                },
+                timeout=30,
+            )
+            if r.ok:
+                text = r.json()["choices"][0]["message"]["content"]
+                print(f"[OK] Groq ({model}) merespons ({len(text)} karakter).")
+                return text.strip()
+            last_err = f"Error Groq API {r.status_code} ({model}): {r.text}"
+        except Exception as e:
+            last_err = f"Error koneksi/parsing Groq ({model}): {e}"
         print(f"[WARN] {last_err}")
     raise RuntimeError(last_err)
-
 
 # ==========================================
 # GOOGLE GEMINI API (UNTUK bedah_lagu & bedah_artis)
@@ -584,47 +586,61 @@ def generate_text(prompt: str, use_search: bool = False) -> str:
     if not GEMINI_API_KEY:
         raise ValueError("GEMINI_API_KEY kosong atau belum di-set.")
     client = genai.Client(api_key=GEMINI_API_KEY)
-    config_kwargs = {"temperature": 0.7}
-    if use_search:
-        config_kwargs["tools"] = [types.Tool(google_search=types.GoogleSearch())]
 
-    last_err = None
-    for model_name in GEMINI_MODELS:
-        for attempt in range(2):
-            try:
-                print(
-                    f"[INFO] Memanggil model Gemini: {model_name} (percobaan {attempt + 1})..."
-                )
-                resp = client.models.generate_content(
-                    model=model_name,
-                    contents=prompt,
-                    config=types.GenerateContentConfig(**config_kwargs),
-                )
-                if resp and resp.text:
+    def _call(with_search: bool) -> str:
+        config_kwargs = {"temperature": 0.7}
+        if with_search:
+            config_kwargs["tools"] = [types.Tool(google_search=types.GoogleSearch())]
+
+        last_err = None
+        for model_name in GEMINI_MODELS:
+            for attempt in range(2):
+                try:
                     print(
-                        f"[OK] Gemini ({model_name}) merespons ({len(resp.text)} karakter)."
+                        f"[INFO] Memanggil model Gemini: {model_name} "
+                        f"(search={with_search}, percobaan {attempt + 1})..."
                     )
-                    return resp.text.strip()
-            except Exception as e:
-                last_err = e
-                err_str = str(e)
-                if "429" in err_str or "RESOURCE_EXHAUSTED" in err_str:
-                    if "exceeded your current quota" in err_str.lower():
-                        print(f"[WARN] {model_name} kuota habis (429), langsung lanjut...")
-                        break
-                    if attempt == 0:
+                    resp = client.models.generate_content(
+                        model=model_name,
+                        contents=prompt,
+                        config=types.GenerateContentConfig(**config_kwargs),
+                    )
+                    if resp and resp.text:
                         print(
-                            f"[WARN] {model_name} kena 429 (percobaan {attempt + 1}), tunggu 20 detik..."
+                            f"[OK] Gemini ({model_name}) merespons ({len(resp.text)} karakter)."
                         )
-                        time.sleep(20)
+                        return resp.text.strip()
+                except Exception as e:
+                    last_err = e
+                    err_str = str(e)
+                    if "429" in err_str or "RESOURCE_EXHAUSTED" in err_str:
+                        if "exceeded your current quota" in err_str.lower():
+                            print(f"[WARN] {model_name} kuota habis (429), langsung lanjut...")
+                            break
+                        if attempt == 0:
+                            print(
+                                f"[WARN] {model_name} kena 429 (percobaan {attempt + 1}), tunggu 20 detik..."
+                            )
+                            time.sleep(20)
+                        else:
+                            print(
+                                f"[WARN] {model_name} masih kena 429 (percobaan {attempt + 1})."
+                            )
                     else:
-                        print(
-                            f"[WARN] {model_name} masih kena 429 (percobaan {attempt + 1})."
-                        )
-                else:
-                    print(f"[WARN] {model_name} gagal: {err_str}")
-                    break  # Bukan error 429, langsung pindah ke model berikutnya
-    raise RuntimeError(f"Semua model Gemini gagal/limit habis: {last_err}")
+                        print(f"[WARN] {model_name} gagal: {err_str}")
+                        break
+        raise RuntimeError(f"Semua model Gemini gagal/limit habis: {last_err}")
+
+    try:
+        return _call(use_search)
+    except RuntimeError as e:
+        if use_search and ("429" in str(e) or "RESOURCE_EXHAUSTED" in str(e)):
+            print(
+                "[WARN] Search Grounding kena 429 (kemungkinan Free Tier). "
+                "Mencoba ulang Gemini tanpa Google Search..."
+            )
+            return _call(False)
+        raise
 
 
 # ==========================================
@@ -759,14 +775,14 @@ def post_to_facebook(text: str, image_url: str | None = None) -> None:
 
     try:
         if image_url:
-            url = f"https://graph.facebook.com/v21.0/{FB_PAGE_ID}/photos"
+            url = f"https://graph.facebook.com/v27.0/{FB_PAGE_ID}/photos"
             payload = {
                 "url": image_url,
                 "caption": message,
                 "access_token": FB_ACCESS_TOKEN,
             }
         else:
-            url = f"https://graph.facebook.com/v21.0/{FB_PAGE_ID}/feed"
+            url = f"https://graph.facebook.com/v27.0/{FB_PAGE_ID}/feed"
             payload = {
                 "message": message,
                 "access_token": FB_ACCESS_TOKEN,
