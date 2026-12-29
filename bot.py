@@ -59,8 +59,6 @@ GROQ_MODELS = [
 # Rantai model Gemini untuk bedah_lagu & bedah_artis (dengan Google Search)
 GEMINI_MODELS = [
     "gemini-3.5-flash-lite",
-    "gemini-2.5-flash-lite",
-    "gemini-2.5-flash",
     "gemini-3.8-flash",
 ]
 
@@ -579,6 +577,9 @@ def generate_text_groq(prompt: str) -> str:
 # ==========================================
 # GOOGLE GEMINI API (UNTUK bedah_lagu & bedah_artis)
 # ==========================================
+# ==========================================
+# GOOGLE GEMINI API (UNTUK bedah_lagu & bedah_artis)
+# ==========================================
 def generate_text(prompt: str, use_search: bool = False) -> str:
     if not GEMINI_API_KEY:
         raise ValueError("GEMINI_API_KEY kosong atau belum di-set.")
@@ -608,10 +609,18 @@ def generate_text(prompt: str, use_search: bool = False) -> str:
                 last_err = e
                 err_str = str(e)
                 if "429" in err_str or "RESOURCE_EXHAUSTED" in err_str:
-                    print(
-                        f"[WARN] {model_name} kena 429 (percobaan {attempt + 1}), tunggu 20 detik..."
-                    )
-                    time.sleep(20)
+                    if "exceeded your current quota" in err_str.lower():
+                        print(f"[WARN] {model_name} kuota habis (429), langsung lanjut...")
+                        break
+                    if attempt == 0:
+                        print(
+                            f"[WARN] {model_name} kena 429 (percobaan {attempt + 1}), tunggu 20 detik..."
+                        )
+                        time.sleep(20)
+                    else:
+                        print(
+                            f"[WARN] {model_name} masih kena 429 (percobaan {attempt + 1})."
+                        )
                 else:
                     print(f"[WARN] {model_name} gagal: {err_str}")
                     break  # Bukan error 429, langsung pindah ke model berikutnya
