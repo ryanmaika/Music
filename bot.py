@@ -40,6 +40,15 @@ MAX_RELEASES_PER_RUN = 1
 # Batas aman Spotify Web API Search saat ini
 SPOTIFY_SEARCH_LIMIT = 10
 
+# Konfigurasi Filter Anti-AI
+AI_MAX_RELEASES_IN_30_DAYS = 6  # Jika >= 6 rilisan dalam 30 hari, dianggap AI-farm/bot
+AI_KEYWORDS_PATTERN = re.compile(
+    r"(\bai\b|\ba\.i\.\b|artificial\s+intelligence|ai[-\s]?generated|ai\s+music|"
+    r"ai\s+singer|virtual\s+singer|suno\s*ai|udio\s*ai|\bsuno\b|\budio\b|"
+    r"neural\s+music|synthesized\s+voice|bot\s+music|vocaloid)",
+    re.IGNORECASE,
+)
+
 # Model Groq aktif untuk new_release, top_chart, dan fallback
 GROQ_MODELS = [
     "openai/gpt-oss-120b",
@@ -77,12 +86,14 @@ def load_state() -> dict:
             "posted_releases": [],
             "bedah_lagu_done": [],
             "bedah_artis_done": [],
+            "ai_artist_blacklist": [],
         }
     with open(STATE_FILE, "r", encoding="utf-8") as f:
         data = json.load(f)
     data.setdefault("daily_release_date", "")
     data.setdefault("daily_release_count", 0)
     data.setdefault("weekly_chart", [])
+    data.setdefault("ai_artist_blacklist", [])
     return data
 
 
@@ -91,8 +102,100 @@ def save_state(state: dict) -> None:
     state["posted_releases"] = state["posted_releases"][-500:]
     state["bedah_lagu_done"] = state["bedah_lagu_done"][-300:]
     state["bedah_artis_done"] = state["bedah_artis_done"][-300:]
+    state["ai_artist_blacklist"] = state.get("ai_artist_blacklist", [])[-1000:]
     with open(STATE_FILE, "w", encoding="utf-8") as f:
         json.dump(state, f, indent=2, ensure_ascii=False)
+
+
+# ==========================================
+# FILTER ANTI-AI (HEURISTIK SPOTIFY API)
+# ==========================================
+def _mark_ai_blacklist(state: dict | None, artist_id: str) -> None:
+    if state is None or not artist_id:
+        return
+    bl = state.setdefault("ai_artist_blacklist", [])
+    if artist_id not in bl:
+        bl.append(artist_id)
+
+
+def is_suspected_ai_artist(
+    artist_id: str,
+    artist_name: str,
+    token: str,
+    state: dict | None = None,
+    album_id: str | None = None,
+    title: str = "",
+    artist_data: dict | None = None,
+) -> bool:
+    """
+    Mendeteksi indikasi artis/lagu AI menggunakan metadata Spotify API:
+    1. Cache blacklist lokal di state.json
+    2. Keyword AI pada nama artis & judul lagu
+    3. Keyword AI pada label & copyrights album (/v1/albums/{id})
+    4. Pola spam rilisan massal dalam 30 hari terakhir (/v1/artists/{id}/albums)
+    """
+    if state and artist_id in state.get("ai_artist_blacklist", []):
+        print(f"[SKIP-AI] Artis '{artist_name}' ({artist_id}) ada di blacklist AI.")
+        return True
+
+    # 1. Cek keyword pada nama artis & judul lagu
+    if AI_KEYWORDS_PATTERN.search(artist_name or "") or AI_KEYWORDS_PATTERN.search(title or ""):
+        print(f"[SKIP-AI] Terdeteksi keyword AI pada nama/judul: '{artist_name}' - '{title}'")
+        _mark_ai_blacklist(state, artist_id)
+        return True
+
+    headers = {"Authorization": f"Bearer {token}"}
+
+    # 2. Cek metadata label & copyrights album jika album_id tersedia
+    if album_id:
+        try:
+            r_alb = requests.get(
+                f"https://api.spotify.com/v1/albums/{album_id}",
+                headers=headers,
+                timeout=10,
+            )
+            if r_alb.ok:
+                alb_info = r_alb.json()
+                label = alb_info.get("label", "")
+                copyrights = " ".join(c.get("text", "") for c in alb_info.get("copyrights", []))
+                if AI_KEYWORDS_PATTERN.search(label) or AI_KEYWORDS_PATTERN.search(copyrights):
+                    print(
+                        f"[SKIP-AI] Terdeteksi keyword AI pada label/copyright album '{title}': "
+                        f"label='{label}'"
+                    )
+                    _mark_ai_blacklist(state, artist_id)
+                    return True
+        except Exception as e:
+            print(f"[WARN] Gagal cek metadata album anti-AI ({album_id}): {e}")
+
+    # 3. Cek pola spam rilisan (AI-farm) di 30 hari terakhir
+    if artist_id:
+        try:
+            r_rel = requests.get(
+                f"https://api.spotify.com/v1/artists/{artist_id}/albums",
+                headers=headers,
+                params={"include_groups": "single,album", "limit": 20},
+                timeout=10,
+            )
+            if r_rel.ok:
+                albums = r_rel.json().get("items", [])
+                cutoff = (datetime.now(WIB) - timedelta(days=30)).strftime("%Y-%m-%d")
+                recent_count = sum(
+                    1
+                    for a in albums
+                    if len(a.get("release_date", "")) == 10 and a.get("release_date", "") >= cutoff
+                )
+                if recent_count >= AI_MAX_RELEASES_IN_30_DAYS:
+                    print(
+                        f"[SKIP-AI] Artis '{artist_name}' merilis {recent_count} rilisan dalam "
+                        f"30 hari terakhir (indikasi AI-farm)."
+                    )
+                    _mark_ai_blacklist(state, artist_id)
+                    return True
+        except Exception as e:
+            print(f"[WARN] Gagal cek riwayat rilisan anti-AI ({artist_id}): {e}")
+
+    return False
 
 
 # ==========================================
@@ -122,7 +225,8 @@ def find_today_releases(
 ) -> list[dict]:
     """
     Mengambil rilisan baru di Spotify (prioritas US) via /v1/search tag:new
-    dengan limit=10 dan beberapa halaman offset, lalu memfilter release_date hari ini.
+    dengan limit=10 dan beberapa halaman offset, lalu memfilter release_date hari ini
+    serta melewati artis/lagu terindikasi AI.
     """
     today_str = datetime.now(WIB).strftime("%Y-%m-%d")
     posted = set(state.get("posted_releases", []))
@@ -130,6 +234,8 @@ def find_today_releases(
     headers = {"Authorization": f"Bearer {token}"}
 
     for offset in (0, 10, 20, 30, 40):
+        if len(found) >= limit_needed:
+            break
         try:
             r = requests.get(
                 "https://api.spotify.com/v1/search",
@@ -164,31 +270,50 @@ def find_today_releases(
                     or album_id in found
                 ):
                     continue
+
+                # Cek filter anti-AI untuk setiap artis di rilisan ini
+                artists = alb.get("artists", [])
+                title = alb.get("name", "")
+                if any(
+                    is_suspected_ai_artist(
+                        a.get("id", ""),
+                        a.get("name", ""),
+                        token,
+                        state=state,
+                        album_id=album_id,
+                        title=title,
+                    )
+                    for a in artists
+                ):
+                    continue
+
                 images = alb.get("images", [])
                 found[album_id] = {
                     "id": album_id,
-                    "title": alb.get("name", ""),
-                    "artist": ", ".join(a["name"] for a in alb.get("artists", [])),
+                    "title": title,
+                    "artist": ", ".join(a["name"] for a in artists),
                     "album_type": alb.get("album_type", "single"),
                     "release_date": rel_date,
                     "total_tracks": alb.get("total_tracks", 1),
                     "cover_url": images[0]["url"] if images else None,
                     "spotify_url": alb.get("external_urls", {}).get("spotify", ""),
                 }
+                if len(found) >= limit_needed:
+                    break
         except Exception as e:
             print(f"[WARN] Error fetch search tag:new (offset={offset}): {e}")
             break
 
     releases = list(found.values())[:limit_needed]
     print(
-        f"[INFO] Ditemukan {len(found)} rilisan baru ({country}) hari ini ({today_str}); "
+        f"[INFO] Ditemukan {len(found)} rilisan baru human ({country}) hari ini ({today_str}); "
         f"akan diproses: {len(releases)}."
     )
     return releases
 
 
 def fetch_random_spotify_track(state: dict, token: str) -> dict | None:
-    """Memilih satu lagu secara bebas dari Spotify API yang belum pernah dibedah."""
+    """Memilih satu lagu secara bebas dari Spotify API yang bukan AI dan belum pernah dibedah."""
     done = set(state.get("bedah_lagu_done", []))
     headers = {"Authorization": f"Bearer {token}"}
 
@@ -220,11 +345,27 @@ def fetch_random_spotify_track(state: dict, token: str) -> dict | None:
             for t in items:
                 if t["id"] in done:
                     continue
+
+                artists = t.get("artists", [])
+                album_id = t.get("album", {}).get("id", "")
+                if any(
+                    is_suspected_ai_artist(
+                        a.get("id", ""),
+                        a.get("name", ""),
+                        token,
+                        state=state,
+                        album_id=album_id,
+                        title=t["name"],
+                    )
+                    for a in artists
+                ):
+                    continue
+
                 images = t.get("album", {}).get("images", [])
                 return {
                     "id": t["id"],
                     "title": t["name"],
-                    "artist": t["artists"][0]["name"],
+                    "artist": artists[0]["name"],
                     "album": t["album"]["name"],
                     "release_date": t["album"].get("release_date", ""),
                     "popularity": t.get("popularity", 0),
@@ -237,7 +378,7 @@ def fetch_random_spotify_track(state: dict, token: str) -> dict | None:
 
 
 def fetch_random_spotify_artist(state: dict, token: str) -> dict | None:
-    """Memilih satu penyanyi secara bebas dari Spotify API yang punya foto dan belum pernah dibedah."""
+    """Memilih satu penyanyi manusia secara bebas dari Spotify API yang punya foto dan belum pernah dibedah."""
     done = set(state.get("bedah_artis_done", []))
     headers = {"Authorization": f"Bearer {token}"}
 
@@ -276,6 +417,16 @@ def fetch_random_spotify_artist(state: dict, token: str) -> dict | None:
                 images = a.get("images", [])
                 if not images:
                     continue
+
+                if is_suspected_ai_artist(
+                    a["id"],
+                    a["name"],
+                    token,
+                    state=state,
+                    artist_data=a,
+                ):
+                    continue
+
                 return {
                     "id": a["id"],
                     "name": a["name"],
@@ -286,7 +437,7 @@ def fetch_random_spotify_artist(state: dict, token: str) -> dict | None:
                     "spotify_url": a.get("external_urls", {}).get("spotify", ""),
                 }
             print(
-                f"[INFO] Semua artis di halaman ini sudah pernah dibedah / tanpa foto "
+                f"[INFO] Semua artis di halaman ini sudah pernah dibedah / tanpa foto / AI "
                 f"(percobaan {attempt + 1})."
             )
         except Exception as e:
@@ -294,10 +445,11 @@ def fetch_random_spotify_artist(state: dict, token: str) -> dict | None:
     return None
 
 
-def fetch_spotify_top_10(token: str) -> list[dict]:
+def fetch_spotify_top_10(token: str, state: dict | None = None) -> list[dict]:
     """
     Mengambil kandidat lagu populer dari Spotify API (market US) menggunakan limit=10
-    dan beberapa halaman offset, lalu mengurutkannya berdasarkan skor popularity tertinggi.
+    dan beberapa halaman offset, lalu mengurutkannya berdasarkan skor popularity tertinggi
+    dengan melewati artis/lagu terindikasi AI.
     """
     collected: dict[str, dict] = {}
     current_year = datetime.now(WIB).year
@@ -337,7 +489,9 @@ def fetch_spotify_top_10(token: str) -> list[dict]:
                             "id": tid,
                             "title": t["name"],
                             "artist": t["artists"][0]["name"],
+                            "artist_id": t["artists"][0]["id"],
                             "album": t["album"]["name"],
+                            "album_id": t["album"].get("id", ""),
                             "popularity": t.get("popularity", 0),
                             "cover_url": images[0]["url"] if images else None,
                             "spotify_url": t.get("external_urls", {}).get("spotify", ""),
@@ -351,17 +505,42 @@ def fetch_spotify_top_10(token: str) -> list[dict]:
     if not collected:
         return []
 
-    sorted_tracks = sorted(
+    sorted_candidates = sorted(
         collected.values(),
         key=lambda x: x["popularity"],
         reverse=True,
-    )[:10]
+    )
+
+    sorted_tracks = []
+    for c in sorted_candidates:
+        if is_suspected_ai_artist(
+            c["artist_id"],
+            c["artist"],
+            token,
+            state=state,
+            album_id=c["album_id"],
+            title=c["title"],
+        ):
+            continue
+        sorted_tracks.append(
+            {
+                "id": c["id"],
+                "title": c["title"],
+                "artist": c["artist"],
+                "album": c["album"],
+                "popularity": c["popularity"],
+                "cover_url": c["cover_url"],
+                "spotify_url": c["spotify_url"],
+            }
+        )
+        if len(sorted_tracks) >= 10:
+            break
 
     for idx, t in enumerate(sorted_tracks, start=1):
         t["rank"] = idx
 
     print(
-        f"[OK] Berhasil menyusun Top 10 dari {len(collected)} lagu Spotify ({PRIORITY_MARKET})."
+        f"[OK] Berhasil menyusun Top {len(sorted_tracks)} human dari {len(collected)} lagu Spotify ({PRIORITY_MARKET})."
     )
     return sorted_tracks
 
@@ -749,6 +928,7 @@ def run_bedah_lagu(state: dict, token: str) -> None:
     target = fetch_random_spotify_track(state, token)
     if not target:
         print("[ERROR] Gagal memilih lagu acak dari Spotify.")
+        save_state(state)
         return
 
     prompt = f"""
@@ -796,6 +976,7 @@ def run_bedah_artis(state: dict, token: str) -> None:
     artist = fetch_random_spotify_artist(state, token)
     if not artist:
         print("[ERROR] Gagal memilih penyanyi acak dari Spotify.")
+        save_state(state)
         return
 
     genres_str = ", ".join(artist["genres"]) if artist["genres"] else "Not listed"
@@ -836,9 +1017,10 @@ Rules:
 
 def run_top_chart(state: dict, token: str) -> None:
     """4. Tangga lagu 1-10 dari Spotify API (output English, Minggu jam 21.00 WIB)."""
-    chart = fetch_spotify_top_10(token)
+    chart = fetch_spotify_top_10(token, state=state)
     if not chart:
         print("[ERROR] Gagal mengambil data tangga lagu dari Spotify API.")
+        save_state(state)
         return
 
     today_str = datetime.now(WIB).strftime("%B %d, %Y")
