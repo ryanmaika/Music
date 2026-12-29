@@ -2,7 +2,7 @@ name: Music Bluesky
 
 on:
   schedule:
-    # 1. Rilisan terbaru (cek setiap jam; otomatis berhenti jika sudah 10/hari)
+    # 1. Rilisan terbaru (cek setiap jam; otomatis berhenti sesuai batas MAX_NEW_RELEASES_PER_DAY di bot.py)
     - cron: "0 * * * *"
     # 2. Bedah lagu (setiap hari jam 10.00 WIB = 03.00 UTC)
     - cron: "0 3 * * *"
