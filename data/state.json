@@ -233,5 +233,6 @@
       "spotify_url": "https://open.spotify.com/track/7scFxt9VhL4FJwuPSfRlfN",
       "rank": 10
     }
-  ]
+  ],
+  "ai_artist_blacklist": []
 }
