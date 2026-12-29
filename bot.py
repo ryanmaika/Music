@@ -34,7 +34,7 @@ THREADS_ACCESS_TOKEN = os.environ.get("THREADS_ACCESS_TOKEN", "")
 
 # Prioritas region & batas rilisan harian
 PRIORITY_MARKET = "US"
-MAX_NEW_RELEASES_PER_DAY = 3
+MAX_NEW_RELEASES_PER_DAY = 5
 MAX_RELEASES_PER_RUN = 1
 
 # Batas aman Spotify Web API Search saat ini
