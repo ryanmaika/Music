@@ -2,13 +2,15 @@ name: Music Bluesky
 
 on:
   schedule:
-    # 1. Rilisan terbaru (cek setiap jam; otomatis berhenti sesuai batas MAX_NEW_RELEASES_PER_DAY di bot.py)
-    - cron: "0 * * * *"
+    # 1. Rilisan terbaru (cek tiap jam selain jam 03, 09, dan 14 UTC; tetap sesuai MAX_NEW_RELEASES_PER_DAY di bot.py)
+    - cron: "0 0-2,4-8,10-13,15-23 * * *"
     # 2. Bedah lagu (setiap hari jam 10.00 WIB = 03.00 UTC)
     - cron: "0 3 * * *"
     # 3. Bedah penyanyi (setiap hari jam 16.00 WIB = 09.00 UTC)
     - cron: "0 9 * * *"
-    # 4. Tangga lagu 1-10 (setiap Minggu jam 21.00 WIB = 14.00 UTC)
+    # 4. Top 5 Playlist US hari ini (setiap hari jam 21.00 WIB = 14.00 UTC)
+    - cron: "0 14 * * *"
+    # 5. Tangga lagu 1-10 (setiap Minggu jam 21.00 WIB = 14.00 UTC)
     - cron: "0 14 * * 0"
 
   workflow_dispatch:
@@ -21,10 +23,15 @@ on:
           - new_release
           - bedah_lagu
           - bedah_artis
+          - top_playlist
           - top_chart
 
 permissions:
   contents: write
+
+concurrency:
+  group: music-bot
+  cancel-in-progress: false
 
 jobs:
   run-bot:
@@ -45,14 +52,20 @@ jobs:
 
       - name: Determine bot mode
         id: select_mode
+        env:
+          EVENT_NAME: ${{ github.event_name }}
+          EVENT_SCHEDULE: ${{ github.event.schedule }}
+          INPUT_MODE: ${{ github.event.inputs.mode }}
         run: |
-          if [ "${{ github.event_name }}" = "workflow_dispatch" ]; then
-            echo "mode=${{ github.event.inputs.mode }}" >> "$GITHUB_OUTPUT"
-          elif [ "${{ github.event.schedule }}" = "0 3 * * *" ]; then
+          if [ "$EVENT_NAME" = "workflow_dispatch" ]; then
+            echo "mode=$INPUT_MODE" >> "$GITHUB_OUTPUT"
+          elif [ "$EVENT_SCHEDULE" = "0 3 * * *" ]; then
             echo "mode=bedah_lagu" >> "$GITHUB_OUTPUT"
-          elif [ "${{ github.event.schedule }}" = "0 9 * * *" ]; then
+          elif [ "$EVENT_SCHEDULE" = "0 9 * * *" ]; then
             echo "mode=bedah_artis" >> "$GITHUB_OUTPUT"
-          elif [ "${{ github.event.schedule }}" = "0 14 * * 0" ]; then
+          elif [ "$EVENT_SCHEDULE" = "0 14 * * *" ]; then
+            echo "mode=top_playlist" >> "$GITHUB_OUTPUT"
+          elif [ "$EVENT_SCHEDULE" = "0 14 * * 0" ]; then
             echo "mode=top_chart" >> "$GITHUB_OUTPUT"
           else
             echo "mode=new_release" >> "$GITHUB_OUTPUT"
@@ -79,5 +92,9 @@ jobs:
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
           if [ -f data/state.json ]; then
             git add data/state.json
-            git diff --cached --quiet || (git commit -m "chore: update state.json [skip ci]" && git push)
+            if ! git diff --cached --quiet; then
+              git commit -m "chore: update state.json [skip ci]"
+              git pull --rebase origin "${GITHUB_REF_NAME}"
+              git push
+            fi
           fi
