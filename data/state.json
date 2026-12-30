@@ -247,7 +247,99 @@
     }
   ],
   "ai_artist_blacklist": [],
-  "last_playlist_date": "",
-  "daily_top_playlists": [],
-  "posted_playlists": []
+  "last_playlist_date": "2026-12-30",
+  "daily_top_playlists": [
+    {
+      "id": "356RdloI1Y4ozLdUTh0FAU",
+      "name": "US Top 50 - Top 50 US - USA Top 50 - Top 50 USA - United States Top 50 - Top 50 United States",
+      "owner": "Top USA",
+      "description": "Top 50 songs in the US, popular US tracks, trending American music, USA's top 50 hits, United States' top music chart, ultimate US playlist",
+      "total_tracks": 70,
+      "us_score": 7,
+      "is_top_hit": 1,
+      "cover_url": "https://image-cdn-fa.spotifycdn.com/image/ab67706c0000da84bc004a0a664149f59384e352",
+      "spotify_url": "https://open.spotify.com/playlist/356RdloI1Y4ozLdUTh0FAU",
+      "top_tracks": [
+        "luther (with sza) - Kendrick Lamar, SZA",
+        "Die With A Smile - Lady Gaga, Bruno Mars",
+        "tv off (feat. lefty gunplay) - Kendrick Lamar, Lefty Gunplay"
+      ],
+      "rank": 1
+    },
+    {
+      "id": "0chdKQr18NN9WRI355V8BN",
+      "name": "USA Hits 2027 💛",
+      "owner": "Soave",
+      "description": "Updated weekly! Top Hits US - US Charts - USA Top Hits 2027 - United States Top Hits - US Radio Hits - USA Radio Hits - United States Radio Hits - United States Hits",
+      "total_tracks": 120,
+      "us_score": 5,
+      "is_top_hit": 1,
+      "cover_url": "https://image-cdn-fa.spotifycdn.com/image/ab67706c0000da846fba3755c9501ea5a4f19ec3",
+      "spotify_url": "https://open.spotify.com/playlist/0chdKQr18NN9WRI355V8BN",
+      "top_tracks": [
+        "End of Beginning - Djo",
+        "Man I Need - Olivia Dean",
+        "Ordinary - Alex Warren"
+      ],
+      "rank": 2
+    },
+    {
+      "id": "1X6UzSIauC4xc061NcFL2w",
+      "name": "Top 100 US Hits 2026",
+      "owner": "Ignite records2026",
+      "description": "Updated every Wednesday with the hottest songs currently charting in the US + exclusive tracks from Ignite Records artists. Pop, Country, Hip-Hop & more. Follow to stay updated.",
+      "total_tracks": 100,
+      "us_score": 5,
+      "is_top_hit": 1,
+      "cover_url": "https://image-cdn-fa.spotifycdn.com/image/ab67706c0000da84de220865c1f2737c80224e27",
+      "spotify_url": "https://open.spotify.com/playlist/1X6UzSIauC4xc061NcFL2w",
+      "top_tracks": [
+        "All I Want for Christmas Is You - Mariah Carey",
+        "Last Christmas - Wham!",
+        "Rockin' Around The Christmas Tree - Brenda Lee"
+      ],
+      "rank": 3
+    },
+    {
+      "id": "0wrbzPY0t9ONoBHIsJ3fOt",
+      "name": "Billboard Hot 100 2027 - Top Chart Songs 2027 (Billboard Hits 2027)",
+      "owner": "Top Hits Playlists",
+      "description": "You can also find us with: hits 2027-billboard 2027-billboard hot-top chart songs-billboard hot 100 2027-billboard hits 2027-chart songs 2027-top chart 2027-chart songs-top chart songs 2027",
+      "total_tracks": 100,
+      "us_score": 5,
+      "is_top_hit": 1,
+      "cover_url": "https://mosaic.scdn.co/640/ab67616d00001e025cf234eeb7a2edf44bf64a46ab67616d00001e0290958927fbba47a62c3e63f8ab67616d00001e02c6b94d94d3880ed57d982fd7ab67616d00001e02c7c031ce9d06b131f8563676",
+      "spotify_url": "https://open.spotify.com/playlist/0wrbzPY0t9ONoBHIsJ3fOt",
+      "top_tracks": [
+        "Choosin' Texas - Ella Langley",
+        "Boston - STELLA LEFTY",
+        "Dracula (with JENNIE) - Tame Impala, JENNIE"
+      ],
+      "rank": 4
+    },
+    {
+      "id": "31zJyLfraWdXpPSFnjxIBR",
+      "name": "Top 50: USA (Today's Top Hits)",
+      "owner": "Pure Class HQ",
+      "description": "Weekly update of the most played tracks in United States, update on friday : Taylor Swift, Ella Langley, Stella Lefty, Morgan Wallen, Drake & Don Toliver, Olivia Rodrigo, Adela, Bruno Mars, Dominic Fike, Zara Larsson, Malcolm Todd, Teddy Swims, Sombr, Tate McRae, Lana Del Rey, The Weeknd.",
+      "total_tracks": 52,
+      "us_score": 5,
+      "is_top_hit": 1,
+      "cover_url": "https://image-cdn-fa.spotifycdn.com/image/ab67706c0000d72c6b1bc75a2449bf61631b4661",
+      "spotify_url": "https://open.spotify.com/playlist/31zJyLfraWdXpPSFnjxIBR",
+      "top_tracks": [
+        "Desert Chant - from \"Dune: Part Three\" - Timothée Chalamet, Hans Zimmer",
+        "20 Missed Calls - Billy Sharp",
+        "Housewife - Tate McRae"
+      ],
+      "rank": 5
+    }
+  ],
+  "posted_playlists": [
+    "356RdloI1Y4ozLdUTh0FAU",
+    "0chdKQr18NN9WRI355V8BN",
+    "1X6UzSIauC4xc061NcFL2w",
+    "0wrbzPY0t9ONoBHIsJ3fOt",
+    "31zJyLfraWdXpPSFnjxIBR"
+  ]
 }
