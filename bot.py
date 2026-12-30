@@ -1,5 +1,6 @@
 import argparse
 import base64
+import html
 import json
 import os
 import random
@@ -34,11 +35,38 @@ THREADS_ACCESS_TOKEN = os.environ.get("THREADS_ACCESS_TOKEN", "")
 
 # Prioritas region & batas rilisan harian
 PRIORITY_MARKET = "US"
+US_MARKET = "US"  # Kode ISO 3166-1 alpha-2 resmi untuk United States di Spotify API
 MAX_NEW_RELEASES_PER_DAY = 5
 MAX_RELEASES_PER_RUN = 1
+TOP_PLAYLIST_LIMIT = 5
+PLAYLIST_TRACK_PREVIEW_LIMIT = 3
 
-# Batas aman Spotify Web API Search saat ini
+# Batas aman Spotify Web API Search saat ini (Personal tier max = 10)
 SPOTIFY_SEARCH_LIMIT = 10
+
+# Query & deteksi playlist bertema US untuk mode top_playlist
+US_PLAYLIST_QUERIES = [
+    "US Top 50",
+    "USA Top 50",
+    "Top Hits US",
+    "Billboard Hot 100",
+    "US Charts",
+    "US Viral",
+    "American Hits",
+    "Today's Top Hits",
+    "US Pop",
+    "US Hip Hop",
+]
+US_KEYWORDS_PATTERN = re.compile(
+    r"(\bUS\b|\bU\.S\.(?:A\.)?(?!\w)|"
+    r"(?i:\busa\b|united\s+states|america|american|billboard|hot\s*100|"
+    r"new\s+york|\bnyc\b|los\s+angeles|miami|chicago|atlanta|"
+    r"nashville|california|texas|siriusxm|iheartradio))"
+)
+TOP_PLAYLIST_KEYWORDS_PATTERN = re.compile(
+    r"\b(top|chart|charts|hits|viral|today|trending|weekly)\b",
+    re.IGNORECASE,
+)
 
 # Konfigurasi Filter Anti-AI
 AI_MAX_RELEASES_IN_30_DAYS = 6  # Jika >= 6 rilisan dalam 30 hari, dianggap AI-farm/bot
@@ -49,7 +77,7 @@ AI_KEYWORDS_PATTERN = re.compile(
     re.IGNORECASE,
 )
 
-# Model Groq aktif untuk new_release, top_chart, dan fallback
+# Model Groq aktif untuk new_release, top_chart, top_playlist, dan fallback
 GROQ_MODELS = [
     "openai/gpt-oss-120b",
     "openai/gpt-oss-20b",
@@ -78,19 +106,25 @@ def load_state() -> dict:
         STATE_FILE.parent.mkdir(parents=True, exist_ok=True)
         return {
             "last_chart_date": "",
+            "last_playlist_date": "",
             "daily_release_date": "",
             "daily_release_count": 0,
             "weekly_chart": [],
+            "daily_top_playlists": [],
             "posted_releases": [],
+            "posted_playlists": [],
             "bedah_lagu_done": [],
             "bedah_artis_done": [],
             "ai_artist_blacklist": [],
         }
     with open(STATE_FILE, "r", encoding="utf-8") as f:
         data = json.load(f)
+    data.setdefault("last_playlist_date", "")
     data.setdefault("daily_release_date", "")
     data.setdefault("daily_release_count", 0)
     data.setdefault("weekly_chart", [])
+    data.setdefault("daily_top_playlists", [])
+    data.setdefault("posted_playlists", [])
     data.setdefault("ai_artist_blacklist", [])
     return data
 
@@ -98,6 +132,7 @@ def load_state() -> dict:
 def save_state(state: dict) -> None:
     STATE_FILE.parent.mkdir(parents=True, exist_ok=True)
     state["posted_releases"] = state["posted_releases"][-500:]
+    state["posted_playlists"] = state.get("posted_playlists", [])[-100:]
     state["bedah_lagu_done"] = state["bedah_lagu_done"][-300:]
     state["bedah_artis_done"] = state["bedah_artis_done"][-300:]
     state["ai_artist_blacklist"] = state.get("ai_artist_blacklist", [])[-1000:]
@@ -199,6 +234,15 @@ def is_suspected_ai_artist(
 # ==========================================
 # HELPER SPOTIFY API
 # ==========================================
+def clean_html_text(text: str) -> str:
+    """Membersihkan tag HTML dan entity dari deskripsi playlist Spotify."""
+    if not text:
+        return ""
+    text = html.unescape(text)
+    text = re.sub(r"<[^>]+>", "", text)
+    return re.sub(r"\s+", " ", text).strip()
+
+
 def get_spotify_token() -> str:
     if not SPOTIFY_CLIENT_ID or not SPOTIFY_CLIENT_SECRET:
         raise ValueError("SPOTIFY_CLIENT_ID atau SPOTIFY_CLIENT_SECRET belum di-set.")
@@ -543,8 +587,211 @@ def fetch_spotify_top_10(token: str, state: dict | None = None) -> list[dict]:
     return sorted_tracks
 
 
+def fetch_playlist_top_tracks(
+    playlist_id: str,
+    token: str,
+    market: str = US_MARKET,
+    max_tracks: int = PLAYLIST_TRACK_PREVIEW_LIMIT,
+) -> list[str]:
+    """
+    Mengambil pratinjau lagu teratas dari sebuah playlist via /v1/playlists/{id}/items.
+    Kompatibel dengan rename field Spotify 2026 ('item' dan 'track').
+    Playlist editorial Spotify tertentu dapat mengembalikan 403/404 pada tier Personal.
+    """
+    headers = {"Authorization": f"Bearer {token}"}
+    try:
+        r = requests.get(
+            f"https://api.spotify.com/v1/playlists/{playlist_id}/items",
+            headers=headers,
+            params={"market": market, "limit": 10},
+            timeout=10,
+        )
+        if not r.ok:
+            print(
+                f"[INFO] Tracklist playlist {playlist_id} tidak dapat diakses "
+                f"(HTTP {r.status_code})."
+            )
+            return []
+
+        raw_items = r.json().get("items") or []
+        songs: list[str] = []
+        for entry in raw_items:
+            if not entry or not isinstance(entry, dict):
+                continue
+            item = entry.get("item") or entry.get("track")
+            if not item or not isinstance(item, dict):
+                continue
+            if item.get("type") and item.get("type") != "track":
+                continue
+
+            title = (item.get("name") or "").strip()
+            artists = ", ".join(
+                a.get("name", "").strip()
+                for a in (item.get("artists") or [])
+                if isinstance(a, dict) and a.get("name")
+            )
+            if not title:
+                continue
+            if AI_KEYWORDS_PATTERN.search(f"{title} {artists}"):
+                continue
+
+            songs.append(f"{title} - {artists}" if artists else title)
+            if len(songs) >= max_tracks:
+                break
+        return songs
+    except Exception as e:
+        print(f"[WARN] Gagal mengambil isi lagu playlist {playlist_id}: {e}")
+        return []
+
+
+def fetch_us_top_playlists(
+    state: dict,
+    token: str,
+    limit: int = TOP_PLAYLIST_LIMIT,
+) -> list[dict]:
+    """
+    Mencari 5 top playlist bertema US (market=US) via /v1/search (type=playlist, limit=10).
+    Karena Spotify Web API tidak membuka domisili akun pembuat playlist, kandidat
+    diberi skor berdasarkan sinyal US pada nama, deskripsi, dan nama pemiliknya.
+    """
+    headers = {"Authorization": f"Bearer {token}"}
+    collected: dict[str, dict] = {}
+    recent_posted = set(state.get("posted_playlists", [])[-25:])
+
+    for query in US_PLAYLIST_QUERIES:
+        strict_count = sum(1 for c in collected.values() if c["us_score"] >= 2)
+        if strict_count >= limit * 4:
+            break
+
+        try:
+            r = requests.get(
+                "https://api.spotify.com/v1/search",
+                headers=headers,
+                params={
+                    "q": query,
+                    "type": "playlist",
+                    "market": US_MARKET,
+                    "limit": SPOTIFY_SEARCH_LIMIT,
+                    "offset": 0,
+                },
+                timeout=10,
+            )
+            if r.status_code == 429:
+                retry_after = r.headers.get("Retry-After", "5")
+                print(
+                    f"[WARN] Kena rate limit Spotify (429) saat search playlist "
+                    f"(Retry-After={retry_after}s)."
+                )
+                break
+            if not r.ok:
+                print(
+                    f"[WARN] Gagal fetch search playlist (q='{query}'): "
+                    f"{r.status_code} - {r.text}"
+                )
+                continue
+
+            items = (r.json().get("playlists") or {}).get("items") or []
+            for p in items:
+                if not p or not isinstance(p, dict):
+                    continue
+                pid = (p.get("id") or "").strip()
+                if not pid or pid in collected:
+                    continue
+
+                name = (p.get("name") or "").strip()
+                desc = clean_html_text(p.get("description") or "")
+                if not name:
+                    continue
+
+                if AI_KEYWORDS_PATTERN.search(f"{name} {desc}"):
+                    print(f"[SKIP-AI] Lewati playlist terindikasi AI: '{name}'")
+                    continue
+
+                tracks_obj = p.get("items") or p.get("tracks")
+                total_tracks = 0
+                if isinstance(tracks_obj, dict):
+                    raw_total = tracks_obj.get("total")
+                    if isinstance(raw_total, int):
+                        if raw_total == 0:
+                            continue
+                        total_tracks = raw_total
+
+                owner_obj = p.get("owner") or {}
+                owner_name = (
+                    owner_obj.get("display_name") or owner_obj.get("id") or "Unknown"
+                ).strip()
+
+                us_score = 0
+                if US_KEYWORDS_PATTERN.search(name):
+                    us_score += 3
+                if US_KEYWORDS_PATTERN.search(desc):
+                    us_score += 2
+                if US_KEYWORDS_PATTERN.search(owner_name):
+                    us_score += 2
+
+                is_top_hit = 1 if TOP_PLAYLIST_KEYWORDS_PATTERN.search(name) else 0
+                images = p.get("images") or []
+                cover_url = (
+                    images[0].get("url")
+                    if images and isinstance(images[0], dict)
+                    else None
+                )
+                spotify_url = (p.get("external_urls") or {}).get("spotify", "")
+                if not spotify_url:
+                    continue
+
+                collected[pid] = {
+                    "id": pid,
+                    "name": name,
+                    "owner": owner_name,
+                    "description": desc,
+                    "total_tracks": total_tracks,
+                    "us_score": us_score,
+                    "is_top_hit": is_top_hit,
+                    "cover_url": cover_url,
+                    "spotify_url": spotify_url,
+                    "top_tracks": [],
+                }
+        except Exception as e:
+            print(f"[WARN] Error search playlist US (q='{query}'): {e}")
+
+    if not collected:
+        return []
+
+    ranked = sorted(
+        collected.values(),
+        key=lambda x: (
+            x["us_score"] >= 2,
+            x["id"] not in recent_posted,
+            x["is_top_hit"],
+            x["us_score"],
+            1 if 10 <= x["total_tracks"] <= 150 else 0,
+            x["total_tracks"],
+        ),
+        reverse=True,
+    )
+
+    selected = ranked[:limit]
+    for idx, pl in enumerate(selected, start=1):
+        pl["rank"] = idx
+        pl["top_tracks"] = fetch_playlist_top_tracks(
+            pl["id"],
+            token,
+            market=US_MARKET,
+            max_tracks=PLAYLIST_TRACK_PREVIEW_LIMIT,
+        )
+        time.sleep(0.3)
+
+    strict_selected = sum(1 for p in selected if p["us_score"] >= 2)
+    print(
+        f"[OK] Berhasil memilih {len(selected)} top playlist ({US_MARKET}; "
+        f"{strict_selected} cocok kuat kata kunci US) dari {len(collected)} kandidat."
+    )
+    return selected
+
+
 # ==========================================
-# GROQ API (UNTUK new_release, top_chart & FALLBACK)
+# GROQ API (UNTUK new_release, top_chart, top_playlist & FALLBACK)
 # ==========================================
 def generate_text_groq(prompt: str) -> str:
     if not GROQ_API_KEY:
@@ -576,9 +823,7 @@ def generate_text_groq(prompt: str) -> str:
         print(f"[WARN] {last_err}")
     raise RuntimeError(last_err)
 
-# ==========================================
-# GOOGLE GEMINI API (UNTUK bedah_lagu & bedah_artis)
-# ==========================================
+
 # ==========================================
 # GOOGLE GEMINI API (UNTUK bedah_lagu & bedah_artis)
 # ==========================================
@@ -887,10 +1132,10 @@ def publish_to_all_platforms(
 
 
 # ==========================================
-# 4 MODE UTAMA BOT (OUTPUT: ENGLISH)
+# 5 MODE UTAMA BOT (OUTPUT: ENGLISH)
 # ==========================================
 def run_new_release(state: dict, token: str) -> None:
-    """1. Rilisan lagu terbaru hari ini (Groq API, prioritas US, maks 3/hari)."""
+    """1. Rilisan lagu terbaru hari ini (Groq API, prioritas US, maks 5/hari)."""
     today_str = datetime.now(WIB).strftime("%Y-%m-%d")
     if state.get("daily_release_date") != today_str:
         state["daily_release_date"] = today_str
@@ -1082,13 +1327,95 @@ Rules:
     save_state(state)
 
 
+def run_top_playlist(state: dict, token: str) -> None:
+    """5. Lima top playlist US hari ini + pratinjau top song (setiap hari jam 21.00 WIB)."""
+    playlists = fetch_us_top_playlists(state, token, limit=TOP_PLAYLIST_LIMIT)
+    if not playlists:
+        print("[ERROR] Gagal mengambil data top playlist US dari Spotify API.")
+        save_state(state)
+        return
+
+    today_str = datetime.now(WIB).strftime("%B %d, %Y")
+    detail_blocks = []
+    for p in playlists:
+        desc_short = p["description"][:140] if p["description"] else "Not provided"
+        tracks_str = (
+            " | ".join(p["top_tracks"])
+            if p["top_tracks"]
+            else "Tracklist unavailable via API"
+        )
+        total_info = f"{p['total_tracks']} tracks" if p["total_tracks"] > 0 else "Unknown count"
+        detail_blocks.append(
+            f"{p['rank']}. {p['name']} — by {p['owner']} ({total_info})\n"
+            f"   Description: {desc_short}\n"
+            f"   Top songs preview: {tracks_str}\n"
+            f"   Spotify Link: {p['spotify_url']}"
+        )
+    playlist_summary = "\n\n".join(detail_blocks)
+
+    prompt = f"""
+You are a friendly music curator presenting today's Top 5 US Spotify Playlists for {today_str} (Spotify market: US):
+
+{playlist_summary}
+
+Rules:
+- Start the very first line EXACTLY with: 🇺🇸 TODAY'S TOP 5 US PLAYLISTS ({today_str})
+- Write in simple, natural, easy-to-understand English.
+- Present each playlist from #1 to #5 with its exact name, curator/owner, and exact Spotify link.
+- For each playlist that has songs listed under "Top songs preview", mention those exact song titles so readers also see today's top songs.
+- If a playlist says "Tracklist unavailable via API", do NOT invent song names for it.
+- Do NOT invent statistics, stream counts, or creator locations not shown above.
+- Keep it clean, engaging, and concise with a few fitting emojis.
+- Do NOT use markdown formatting (** or #).
+""".strip()
+
+    try:
+        text = generate_text_groq(prompt)
+    except Exception as e:
+        print(f"[WARN] Groq gagal untuk top_playlist ({e}), beralih ke Gemini...")
+        try:
+            text = generate_text(prompt, use_search=False)
+        except Exception as e2:
+            print(f"[WARN] Gemini juga gagal ({e2}), memakai format cadangan...")
+            fallback_lines = [f"🇺🇸 TODAY'S TOP 5 US PLAYLISTS ({today_str})", ""]
+            for p in playlists:
+                fallback_lines.append(f"{p['rank']}. {p['name']} — by {p['owner']}")
+                if p["top_tracks"]:
+                    fallback_lines.append("   Top songs: " + ", ".join(p["top_tracks"]))
+                fallback_lines.append(f"   {p['spotify_url']}")
+                fallback_lines.append("")
+            text = "\n".join(fallback_lines).strip()
+
+    cover_url = next((p["cover_url"] for p in playlists if p.get("cover_url")), None)
+    publish_to_all_platforms(
+        text,
+        cover_url,
+        f"Cover art for US playlist: {playlists[0]['name']}",
+    )
+
+    state["last_playlist_date"] = datetime.now(WIB).strftime("%Y-%m-%d")
+    state["daily_top_playlists"] = playlists
+    recent = state.setdefault("posted_playlists", [])
+    for p in playlists:
+        if p["id"] in recent:
+            recent.remove(p["id"])
+        recent.append(p["id"])
+    save_state(state)
+
+
 def main():
     parser = argparse.ArgumentParser(
         description="Music Bot (Bluesky + Facebook Page + Threads)"
     )
     parser.add_argument(
         "mode",
-        choices=["new_release", "bedah_lagu", "bedah_artis", "top_chart"],
+        choices=[
+            "new_release",
+            "bedah_lagu",
+            "bedah_artis",
+            "top_chart",
+            "top_playlist",
+        ],
         help="Pilih mode bot yang ingin dijalankan",
     )
     args = parser.parse_args()
@@ -1105,6 +1432,8 @@ def main():
         run_bedah_artis(state, token)
     elif args.mode == "top_chart":
         run_top_chart(state, token)
+    elif args.mode == "top_playlist":
+        run_top_playlist(state, token)
     print(f"[DONE] bot.py selesai menjalankan mode: {args.mode}")
 
 
