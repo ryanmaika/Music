@@ -254,90 +254,90 @@
     }
   ],
   "ai_artist_blacklist": [],
-  "last_playlist_date": "2026-12-30",
+  "last_playlist_date": "2026-12-31",
   "daily_top_playlists": [
     {
-      "id": "356RdloI1Y4ozLdUTh0FAU",
-      "name": "US Top 50 - Top 50 US - USA Top 50 - Top 50 USA - United States Top 50 - Top 50 United States",
-      "owner": "Top USA",
-      "description": "Top 50 songs in the US, popular US tracks, trending American music, USA's top 50 hits, United States' top music chart, ultimate US playlist",
-      "total_tracks": 70,
+      "id": "5IMMxYtQ4fKKoiXvRDRH4q",
+      "name": "Top 50 - USA",
+      "owner": "USA Top 50",
+      "description": "USA - Top 50 | USA Top 50",
+      "total_tracks": 50,
       "us_score": 7,
       "is_top_hit": 1,
-      "cover_url": "https://image-cdn-fa.spotifycdn.com/image/ab67706c0000da84bc004a0a664149f59384e352",
-      "spotify_url": "https://open.spotify.com/playlist/356RdloI1Y4ozLdUTh0FAU",
+      "cover_url": "https://image-cdn-ak.spotifycdn.com/image/ab67706c0000da844a1840d80daae917f4be3114",
+      "spotify_url": "https://open.spotify.com/playlist/5IMMxYtQ4fKKoiXvRDRH4q",
       "top_tracks": [
-        "luther (with sza) - Kendrick Lamar, SZA",
-        "Die With A Smile - Lady Gaga, Bruno Mars",
-        "tv off (feat. lefty gunplay) - Kendrick Lamar, Lefty Gunplay"
+        "The Fate of Ophelia - Taylor Swift",
+        "Opalite - Taylor Swift",
+        "Elizabeth Taylor - Taylor Swift"
       ],
       "rank": 1
     },
     {
-      "id": "0chdKQr18NN9WRI355V8BN",
-      "name": "USA Hits 2027 💛",
-      "owner": "Soave",
-      "description": "Updated weekly! Top Hits US - US Charts - USA Top Hits 2027 - United States Top Hits - US Radio Hits - USA Radio Hits - United States Radio Hits - United States Hits",
-      "total_tracks": 120,
+      "id": "1w3wzM3201ZfW3xqk3fyTb",
+      "name": "USA Top Hits 2020s",
+      "owner": "Glotify",
+      "description": "The best USA hits from 2020 to 2026. Featuring pop classics, Billboard Hot 100 chart-toppers and today's viral new music by the most famous artists including Morgan Wallen, Taylor Swift, Ariana Grande, Bruno Mars, Ella Langley, Sabrina Carpenter, Olivia Rodrigo, Billie Eilish, Chappell Roan & more.",
+      "total_tracks": 147,
       "us_score": 5,
       "is_top_hit": 1,
-      "cover_url": "https://image-cdn-fa.spotifycdn.com/image/ab67706c0000da846fba3755c9501ea5a4f19ec3",
-      "spotify_url": "https://open.spotify.com/playlist/0chdKQr18NN9WRI355V8BN",
+      "cover_url": "https://image-cdn-fa.spotifycdn.com/image/ab67706c0000d72c4bc173246bb774fd6775dd8d",
+      "spotify_url": "https://open.spotify.com/playlist/1w3wzM3201ZfW3xqk3fyTb",
       "top_tracks": [
-        "End of Beginning - Djo",
-        "Man I Need - Olivia Dean",
-        "Ordinary - Alex Warren"
+        "Boston - STELLA LEFTY",
+        "Dracula (with JENNIE) - Tame Impala, JENNIE",
+        "Housewife - Tate McRae"
       ],
       "rank": 2
     },
     {
-      "id": "1X6UzSIauC4xc061NcFL2w",
-      "name": "Top 100 US Hits 2026",
-      "owner": "Ignite records2026",
-      "description": "Updated every Wednesday with the hottest songs currently charting in the US + exclusive tracks from Ignite Records artists. Pop, Country, Hip-Hop & more. Follow to stay updated.",
-      "total_tracks": 100,
+      "id": "01iOQZomltdPmMJ4EvGV0o",
+      "name": "Billboard Hot Christian Songs Top 50 Weekly",
+      "owner": "Maicon",
+      "description": "January 2, 2027 (Week of Dec. 18 to Dec. 24). Discover the Hot Christian Songs! The biggest hits in the US, based on radio airplay, streaming & sales. This week’s #1 is 'God I'm Just Grateful' by Elevation Worship & Chandler Moore, for 19 weeks. Cover: ELEVATION RHYTHM, #4",
+      "total_tracks": 50,
       "us_score": 5,
       "is_top_hit": 1,
-      "cover_url": "https://image-cdn-fa.spotifycdn.com/image/ab67706c0000da84de220865c1f2737c80224e27",
-      "spotify_url": "https://open.spotify.com/playlist/1X6UzSIauC4xc061NcFL2w",
+      "cover_url": "https://image-cdn-fa.spotifycdn.com/image/ab67706c0000da84f565da906c4e7c402adbc75f",
+      "spotify_url": "https://open.spotify.com/playlist/01iOQZomltdPmMJ4EvGV0o",
       "top_tracks": [
-        "All I Want for Christmas Is You - Mariah Carey",
-        "Last Christmas - Wham!",
-        "Rockin' Around The Christmas Tree - Brenda Lee"
+        "God I'm Just Grateful - Elevation Worship, Chandler Moore",
+        "demons - Josiah Queen",
+        "WASHED - ELEVATION RHYTHM"
       ],
       "rank": 3
     },
     {
-      "id": "0wrbzPY0t9ONoBHIsJ3fOt",
-      "name": "Billboard Hot 100 2027 - Top Chart Songs 2027 (Billboard Hits 2027)",
-      "owner": "Top Hits Playlists",
-      "description": "You can also find us with: hits 2027-billboard 2027-billboard hot-top chart songs-billboard hot 100 2027-billboard hits 2027-chart songs 2027-top chart 2027-chart songs-top chart songs 2027",
-      "total_tracks": 100,
-      "us_score": 5,
+      "id": "0wxcu9d3SZv9pr6peVVSQa",
+      "name": "TOP 100 USA",
+      "owner": "NiKo Garces",
+      "description": "",
+      "total_tracks": 116,
+      "us_score": 3,
       "is_top_hit": 1,
-      "cover_url": "https://mosaic.scdn.co/640/ab67616d00001e025cf234eeb7a2edf44bf64a46ab67616d00001e0290958927fbba47a62c3e63f8ab67616d00001e02c6b94d94d3880ed57d982fd7ab67616d00001e02c7c031ce9d06b131f8563676",
-      "spotify_url": "https://open.spotify.com/playlist/0wrbzPY0t9ONoBHIsJ3fOt",
+      "cover_url": "https://mosaic.scdn.co/640/ab67616d00001e021376b4b16f4bfcba02dc571bab67616d00001e024718e2b124f79258be7bc452ab67616d00001e02d965d29d7dcf46ade5a8a7e4ab67616d00001e02f9dcc529e62f2a4675f88738",
+      "spotify_url": "https://open.spotify.com/playlist/0wxcu9d3SZv9pr6peVVSQa",
       "top_tracks": [
-        "Choosin' Texas - Ella Langley",
-        "Boston - STELLA LEFTY",
-        "Dracula (with JENNIE) - Tame Impala, JENNIE"
+        "Treat You Better - Shawn Mendes",
+        "Starboy - The Weeknd, Daft Punk",
+        "It Ain’t Me (with Selena Gomez) - Kygo, Selena Gomez"
       ],
       "rank": 4
     },
     {
-      "id": "31zJyLfraWdXpPSFnjxIBR",
-      "name": "Top 50: USA (Today's Top Hits)",
-      "owner": "Pure Class HQ",
-      "description": "Weekly update of the most played tracks in United States, update on friday : Taylor Swift, Ella Langley, Stella Lefty, Morgan Wallen, Drake & Don Toliver, Olivia Rodrigo, Adela, Bruno Mars, Dominic Fike, Zara Larsson, Malcolm Todd, Teddy Swims, Sombr, Tate McRae, Lana Del Rey, The Weeknd.",
-      "total_tracks": 52,
-      "us_score": 5,
+      "id": "322Pqx9gqx9GZNEFexfVbl",
+      "name": "Viral 50 USA",
+      "owner": "oni",
+      "description": "",
+      "total_tracks": 50,
+      "us_score": 3,
       "is_top_hit": 1,
-      "cover_url": "https://image-cdn-fa.spotifycdn.com/image/ab67706c0000d72c6b1bc75a2449bf61631b4661",
-      "spotify_url": "https://open.spotify.com/playlist/31zJyLfraWdXpPSFnjxIBR",
+      "cover_url": "https://image-cdn-ak.spotifycdn.com/image/ab676d63000076a00b5c1e2dff12370cbf848117",
+      "spotify_url": "https://open.spotify.com/playlist/322Pqx9gqx9GZNEFexfVbl",
       "top_tracks": [
-        "Desert Chant - from \"Dune: Part Three\" - Timothée Chalamet, Hans Zimmer",
-        "20 Missed Calls - Billy Sharp",
-        "Housewife - Tate McRae"
+        "Self Aware - Temper City",
+        "Lush Life - Zara Larsson",
+        "Sienna - The Marías"
       ],
       "rank": 5
     }
@@ -347,6 +347,11 @@
     "0chdKQr18NN9WRI355V8BN",
     "1X6UzSIauC4xc061NcFL2w",
     "0wrbzPY0t9ONoBHIsJ3fOt",
-    "31zJyLfraWdXpPSFnjxIBR"
+    "31zJyLfraWdXpPSFnjxIBR",
+    "5IMMxYtQ4fKKoiXvRDRH4q",
+    "1w3wzM3201ZfW3xqk3fyTb",
+    "01iOQZomltdPmMJ4EvGV0o",
+    "0wxcu9d3SZv9pr6peVVSQa",
+    "322Pqx9gqx9GZNEFexfVbl"
   ]
 }
