@@ -261,90 +261,90 @@
     }
   ],
   "ai_artist_blacklist": [],
-  "last_playlist_date": "2026-12-31",
+  "last_playlist_date": "2027-01-01",
   "daily_top_playlists": [
     {
-      "id": "5IMMxYtQ4fKKoiXvRDRH4q",
-      "name": "Top 50 - USA",
-      "owner": "USA Top 50",
-      "description": "USA - Top 50 | USA Top 50",
-      "total_tracks": 50,
-      "us_score": 7,
+      "id": "2XcLCvQ2EsBr9Hxw9BQxgR",
+      "name": "Billboard Hot 100 Top 10",
+      "owner": "bmartinez111999",
+      "description": "",
+      "total_tracks": 775,
+      "us_score": 3,
       "is_top_hit": 1,
-      "cover_url": "https://image-cdn-ak.spotifycdn.com/image/ab67706c0000da844a1840d80daae917f4be3114",
-      "spotify_url": "https://open.spotify.com/playlist/5IMMxYtQ4fKKoiXvRDRH4q",
+      "cover_url": "https://mosaic.scdn.co/640/ab67616d00001e0214be93c74b6ae4dc23ebe67fab67616d00001e022b74bf21c7e4f56758610949ab67616d00001e026138ada0077e3e55b606cbd7ab67616d00001e0292089ddbc4ebd1f4d7e85bdb",
+      "spotify_url": "https://open.spotify.com/playlist/2XcLCvQ2EsBr9Hxw9BQxgR",
       "top_tracks": [
-        "The Fate of Ophelia - Taylor Swift",
-        "Opalite - Taylor Swift",
-        "Elizabeth Taylor - Taylor Swift"
+        "Rock with You - Single Version - Michael Jackson",
+        "Coward Of The County - Kenny Rogers",
+        "We Don't Talk Anymore - 2001 Remaster - Cliff Richard"
       ],
       "rank": 1
     },
     {
-      "id": "1w3wzM3201ZfW3xqk3fyTb",
-      "name": "USA Top Hits 2020s",
-      "owner": "Glotify",
-      "description": "The best USA hits from 2020 to 2026. Featuring pop classics, Billboard Hot 100 chart-toppers and today's viral new music by the most famous artists including Morgan Wallen, Taylor Swift, Ariana Grande, Bruno Mars, Ella Langley, Sabrina Carpenter, Olivia Rodrigo, Billie Eilish, Chappell Roan & more.",
-      "total_tracks": 147,
-      "us_score": 5,
+      "id": "1YPT2aEZpLEkxR4CUdYmbe",
+      "name": "TOP 50 USA 2026",
+      "owner": "whitehawk_38@hotmail.com",
+      "description": "",
+      "total_tracks": 580,
+      "us_score": 3,
       "is_top_hit": 1,
-      "cover_url": "https://image-cdn-fa.spotifycdn.com/image/ab67706c0000d72c4bc173246bb774fd6775dd8d",
-      "spotify_url": "https://open.spotify.com/playlist/1w3wzM3201ZfW3xqk3fyTb",
+      "cover_url": "https://image-cdn-fa.spotifycdn.com/image/ab67706c0000d72ca423e3736663da4a9b0a6a58",
+      "spotify_url": "https://open.spotify.com/playlist/1YPT2aEZpLEkxR4CUdYmbe",
       "top_tracks": [
-        "Boston - STELLA LEFTY",
-        "Dracula (with JENNIE) - Tame Impala, JENNIE",
-        "Housewife - Tate McRae"
+        "El Rey - Grupo Del Norte",
+        "Amor Y Balas - Grupo Del Norte",
+        "Amor Y Poder - Grupo Del Norte"
       ],
       "rank": 2
     },
     {
-      "id": "01iOQZomltdPmMJ4EvGV0o",
-      "name": "Billboard Hot Christian Songs Top 50 Weekly",
-      "owner": "Maicon",
-      "description": "January 2, 2027 (Week of Dec. 18 to Dec. 24). Discover the Hot Christian Songs! The biggest hits in the US, based on radio airplay, streaming & sales. This week’s #1 is 'God I'm Just Grateful' by Elevation Worship & Chandler Moore, for 19 weeks. Cover: ELEVATION RHYTHM, #4",
-      "total_tracks": 50,
-      "us_score": 5,
+      "id": "3IL2Vj2KSH2QaFxz34btRK",
+      "name": "Billboard Hot 100: Music Playlist 2026: TOP 100 Songs OF 2027!",
+      "owner": "Current Chart List Music",
+      "description": "Every week, we update our playlist with the latest hits. The playlist accompanies our weekly Best Music",
+      "total_tracks": 214,
+      "us_score": 3,
       "is_top_hit": 1,
-      "cover_url": "https://image-cdn-fa.spotifycdn.com/image/ab67706c0000da84f565da906c4e7c402adbc75f",
-      "spotify_url": "https://open.spotify.com/playlist/01iOQZomltdPmMJ4EvGV0o",
+      "cover_url": "https://mosaic.scdn.co/640/ab67616d00001e02706ab55cf3e8cb64efb0ccbaab67616d00001e0290958927fbba47a62c3e63f8ab67616d00001e02e6cb19b02e38d18246ac334fab67616d00001e02f2d3185e46b03c243f60ce53",
+      "spotify_url": "https://open.spotify.com/playlist/3IL2Vj2KSH2QaFxz34btRK",
       "top_tracks": [
-        "God I'm Just Grateful - Elevation Worship, Chandler Moore",
-        "demons - Josiah Queen",
-        "WASHED - ELEVATION RHYTHM"
+        "Choosin' Texas - Ella Langley",
+        "Housewife - Tate McRae",
+        "Boston - STELLA LEFTY"
       ],
       "rank": 3
     },
     {
-      "id": "0wxcu9d3SZv9pr6peVVSQa",
-      "name": "TOP 100 USA",
-      "owner": "NiKo Garces",
-      "description": "",
-      "total_tracks": 116,
-      "us_score": 3,
+      "id": "1gDYUEpRBgvoAdkJss4nzT",
+      "name": "Hits From 2010 - DJ Eric Rhodes",
+      "owner": "DJ Eric Rhodes",
+      "description": "Songs that topped the Billboard charts in the U.S. in 2010 // Follow me on social media @DJEricRhodes",
+      "total_tracks": 43,
+      "us_score": 2,
       "is_top_hit": 1,
-      "cover_url": "https://mosaic.scdn.co/640/ab67616d00001e021376b4b16f4bfcba02dc571bab67616d00001e024718e2b124f79258be7bc452ab67616d00001e02d965d29d7dcf46ade5a8a7e4ab67616d00001e02f9dcc529e62f2a4675f88738",
-      "spotify_url": "https://open.spotify.com/playlist/0wxcu9d3SZv9pr6peVVSQa",
+      "cover_url": "https://image-cdn-fa.spotifycdn.com/image/ab67706c0000d72c8f37f94ceb9b91b6bf58b7cd",
+      "spotify_url": "https://open.spotify.com/playlist/1gDYUEpRBgvoAdkJss4nzT",
       "top_tracks": [
-        "Treat You Better - Shawn Mendes",
-        "Starboy - The Weeknd, Daft Punk",
-        "It Ain’t Me (with Selena Gomez) - Kygo, Selena Gomez"
+        "TiK ToK - Kesha",
+        "California Gurls - Katy Perry, Snoop Dogg",
+        "OMG (feat. will.i.am) - USHER, will.i.am"
       ],
       "rank": 4
     },
     {
-      "id": "322Pqx9gqx9GZNEFexfVbl",
-      "name": "Viral 50 USA",
-      "owner": "oni",
-      "description": "",
-      "total_tracks": 50,
-      "us_score": 3,
+      "id": "5xV6Q3FuMsmZUD3A34JIAv",
+      "name": "Hits From 1996 - DJ Eric Rhodes",
+      "owner": "DJ Eric Rhodes",
+      "description": "Songs that topped the Billboard charts in the U.S. in 1996 // Follow me on social @DJEricRhodes",
+      "total_tracks": 30,
+      "us_score": 2,
       "is_top_hit": 1,
-      "cover_url": "https://image-cdn-ak.spotifycdn.com/image/ab676d63000076a00b5c1e2dff12370cbf848117",
-      "spotify_url": "https://open.spotify.com/playlist/322Pqx9gqx9GZNEFexfVbl",
+      "cover_url": "https://image-cdn-ak.spotifycdn.com/image/ab67706c0000d72cc6b93cc0f7ba4a6773f83d2d",
+      "spotify_url": "https://open.spotify.com/playlist/5xV6Q3FuMsmZUD3A34JIAv",
       "top_tracks": [
-        "Self Aware - Temper City",
-        "Lush Life - Zara Larsson",
-        "Sienna - The Marías"
+        "Pony - Ginuwine",
+        "My Boo - Hitman's Club Mix - Ghost Town DJs",
+        "C'mon N' Ride It (The Train) - Quad City DJ's"
       ],
       "rank": 5
     }
@@ -359,6 +359,11 @@
     "1w3wzM3201ZfW3xqk3fyTb",
     "01iOQZomltdPmMJ4EvGV0o",
     "0wxcu9d3SZv9pr6peVVSQa",
-    "322Pqx9gqx9GZNEFexfVbl"
+    "322Pqx9gqx9GZNEFexfVbl",
+    "2XcLCvQ2EsBr9Hxw9BQxgR",
+    "1YPT2aEZpLEkxR4CUdYmbe",
+    "3IL2Vj2KSH2QaFxz34btRK",
+    "1gDYUEpRBgvoAdkJss4nzT",
+    "5xV6Q3FuMsmZUD3A34JIAv"
   ]
 }
