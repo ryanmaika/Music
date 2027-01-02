@@ -266,90 +266,90 @@
     }
   ],
   "ai_artist_blacklist": [],
-  "last_playlist_date": "2027-01-01",
+  "last_playlist_date": "2027-01-02",
   "daily_top_playlists": [
     {
-      "id": "2XcLCvQ2EsBr9Hxw9BQxgR",
-      "name": "Billboard Hot 100 Top 10",
-      "owner": "bmartinez111999",
-      "description": "",
-      "total_tracks": 775,
-      "us_score": 3,
+      "id": "5V2dSdwM3oUmOuMBeVua6K",
+      "name": "Usher: Greatest Hits",
+      "owner": "Brandon LeRon",
+      "description": "All of Usher's Top #15 US Billboard Hits including 9 #1's.",
+      "total_tracks": 20,
+      "us_score": 2,
       "is_top_hit": 1,
-      "cover_url": "https://mosaic.scdn.co/640/ab67616d00001e0214be93c74b6ae4dc23ebe67fab67616d00001e022b74bf21c7e4f56758610949ab67616d00001e026138ada0077e3e55b606cbd7ab67616d00001e0292089ddbc4ebd1f4d7e85bdb",
-      "spotify_url": "https://open.spotify.com/playlist/2XcLCvQ2EsBr9Hxw9BQxgR",
+      "cover_url": "https://image-cdn-fa.spotifycdn.com/image/ab67706c0000da84f3f1d3355d08e375671aaa75",
+      "spotify_url": "https://open.spotify.com/playlist/5V2dSdwM3oUmOuMBeVua6K",
       "top_tracks": [
-        "Rock with You - Single Version - Michael Jackson",
-        "Coward Of The County - Kenny Rogers",
-        "We Don't Talk Anymore - 2001 Remaster - Cliff Richard"
+        "Yeah! (feat. Lil Jon & Ludacris) - USHER, Lil Jon, Ludacris",
+        "DJ Got Us Fallin' In Love (feat. Pitbull) - USHER, Pitbull",
+        "U Remind Me - Radio Edit - USHER"
       ],
       "rank": 1
     },
     {
-      "id": "1YPT2aEZpLEkxR4CUdYmbe",
-      "name": "TOP 50 USA 2026",
-      "owner": "whitehawk_38@hotmail.com",
-      "description": "",
-      "total_tracks": 580,
-      "us_score": 3,
-      "is_top_hit": 1,
-      "cover_url": "https://image-cdn-fa.spotifycdn.com/image/ab67706c0000d72ca423e3736663da4a9b0a6a58",
-      "spotify_url": "https://open.spotify.com/playlist/1YPT2aEZpLEkxR4CUdYmbe",
+      "id": "6UeSakyzhiEt4NB3UAd6NQ",
+      "name": "Billboard Hot 100",
+      "owner": "Billboard",
+      "description": "The official Billboard Hot 100 features this week's most popular songs across all genres, ranked by radio airplay monitored by Nielsen BDS, download sales tracked by Nielsen SoundScan and streaming activity data provided by leading online music services. For more information go to Billboard.com.",
+      "total_tracks": 99,
+      "us_score": 7,
+      "is_top_hit": 0,
+      "cover_url": "https://image-cdn-fa.spotifycdn.com/image/ab67706c0000da843bd5501a335b265807df34db",
+      "spotify_url": "https://open.spotify.com/playlist/6UeSakyzhiEt4NB3UAd6NQ",
       "top_tracks": [
-        "El Rey - Grupo Del Norte",
-        "Amor Y Balas - Grupo Del Norte",
-        "Amor Y Poder - Grupo Del Norte"
+        "All I Want for Christmas Is You - Mariah Carey",
+        "Jingle Bell Rock - Bobby Helms",
+        "Last Christmas - Wham!"
       ],
       "rank": 2
     },
     {
-      "id": "3IL2Vj2KSH2QaFxz34btRK",
-      "name": "Billboard Hot 100: Music Playlist 2026: TOP 100 Songs OF 2027!",
-      "owner": "Current Chart List Music",
-      "description": "Every week, we update our playlist with the latest hits. The playlist accompanies our weekly Best Music",
-      "total_tracks": 214,
-      "us_score": 3,
-      "is_top_hit": 1,
-      "cover_url": "https://mosaic.scdn.co/640/ab67616d00001e02706ab55cf3e8cb64efb0ccbaab67616d00001e0290958927fbba47a62c3e63f8ab67616d00001e02e6cb19b02e38d18246ac334fab67616d00001e02f2d3185e46b03c243f60ce53",
-      "spotify_url": "https://open.spotify.com/playlist/3IL2Vj2KSH2QaFxz34btRK",
+      "id": "3cwMjLmTwQaz3V6auIiUDx",
+      "name": "Billboard Year-End Hot 100: 2026",
+      "owner": "antoniomendoza_",
+      "description": "The top 100 songs of the year 2026 charted by Billboard™ Magazine, from best to least chart-performing. Recommended: Listen to this straight down/do not shuffle.",
+      "total_tracks": 100,
+      "us_score": 5,
+      "is_top_hit": 0,
+      "cover_url": "https://image-cdn-fa.spotifycdn.com/image/ab67706c0000d72c5e6b4cae253e524009ada2e3",
+      "spotify_url": "https://open.spotify.com/playlist/3cwMjLmTwQaz3V6auIiUDx",
       "top_tracks": [
         "Choosin' Texas - Ella Langley",
-        "Housewife - Tate McRae",
-        "Boston - STELLA LEFTY"
+        "Man I Need - Olivia Dean",
+        "I Just Might - Bruno Mars"
       ],
       "rank": 3
     },
     {
-      "id": "1gDYUEpRBgvoAdkJss4nzT",
-      "name": "Hits From 2010 - DJ Eric Rhodes",
-      "owner": "DJ Eric Rhodes",
-      "description": "Songs that topped the Billboard charts in the U.S. in 2010 // Follow me on social media @DJEricRhodes",
-      "total_tracks": 43,
-      "us_score": 2,
-      "is_top_hit": 1,
-      "cover_url": "https://image-cdn-fa.spotifycdn.com/image/ab67706c0000d72c8f37f94ceb9b91b6bf58b7cd",
-      "spotify_url": "https://open.spotify.com/playlist/1gDYUEpRBgvoAdkJss4nzT",
+      "id": "3pME5KrheLTzGFpX9yaLZC",
+      "name": "1998 - Billboard Year End Hot 100",
+      "owner": "Samuel Hartel",
+      "description": "These are the songs that are on the Billboard Year End Hot 100 singles of 1998.",
+      "total_tracks": 97,
+      "us_score": 5,
+      "is_top_hit": 0,
+      "cover_url": "https://image-cdn-ak.spotifycdn.com/image/ab67706c0000da841bc7319c42d4f31aa41386b8",
+      "spotify_url": "https://open.spotify.com/playlist/3pME5KrheLTzGFpX9yaLZC",
       "top_tracks": [
-        "TiK ToK - Kesha",
-        "California Gurls - Katy Perry, Snoop Dogg",
-        "OMG (feat. will.i.am) - USHER, will.i.am"
+        "Too Close - Next",
+        "The Boy Is Mine - Brandy, Monica",
+        "You're Still The One - Shania Twain"
       ],
       "rank": 4
     },
     {
-      "id": "5xV6Q3FuMsmZUD3A34JIAv",
-      "name": "Hits From 1996 - DJ Eric Rhodes",
-      "owner": "DJ Eric Rhodes",
-      "description": "Songs that topped the Billboard charts in the U.S. in 1996 // Follow me on social @DJEricRhodes",
-      "total_tracks": 30,
-      "us_score": 2,
-      "is_top_hit": 1,
-      "cover_url": "https://image-cdn-ak.spotifycdn.com/image/ab67706c0000d72cc6b93cc0f7ba4a6773f83d2d",
-      "spotify_url": "https://open.spotify.com/playlist/5xV6Q3FuMsmZUD3A34JIAv",
+      "id": "0qniWtqm26thk3NRi11zLD",
+      "name": "Every Billboard Hot 100 #1 Hit",
+      "owner": "Richard D'Orazi",
+      "description": "Explore the good, the bad, and the forgettable with the over 1000 songs and counting that have hit #1 on the Billboard Hot 100 chart since its inception in August 1958",
+      "total_tracks": 1214,
+      "us_score": 5,
+      "is_top_hit": 0,
+      "cover_url": "https://image-cdn-fa.spotifycdn.com/image/ab67706c0000da84bc5ff2ba60f4a984531272e2",
+      "spotify_url": "https://open.spotify.com/playlist/0qniWtqm26thk3NRi11zLD",
       "top_tracks": [
-        "Pony - Ginuwine",
-        "My Boo - Hitman's Club Mix - Ghost Town DJs",
-        "C'mon N' Ride It (The Train) - Quad City DJ's"
+        "Poor Little Fool - 2001 Digital Remaster - Ricky Nelson",
+        "Nel Blu Dipinto Di Blu - Domenico Modugno",
+        "Little Star - The Elegants"
       ],
       "rank": 5
     }
@@ -369,6 +369,11 @@
     "1YPT2aEZpLEkxR4CUdYmbe",
     "3IL2Vj2KSH2QaFxz34btRK",
     "1gDYUEpRBgvoAdkJss4nzT",
-    "5xV6Q3FuMsmZUD3A34JIAv"
+    "5xV6Q3FuMsmZUD3A34JIAv",
+    "5V2dSdwM3oUmOuMBeVua6K",
+    "6UeSakyzhiEt4NB3UAd6NQ",
+    "3cwMjLmTwQaz3V6auIiUDx",
+    "3pME5KrheLTzGFpX9yaLZC",
+    "0qniWtqm26thk3NRi11zLD"
   ]
 }
